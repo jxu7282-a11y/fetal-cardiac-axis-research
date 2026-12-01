@@ -569,6 +569,13 @@ class nnUNetTrainer_JTCScaleAug(JTTrainerBase):
                 "silently train with a different augmentation stack")
         return transforms
 
+    def initialize(self):
+        super().initialize()
+        self.print_to_log_file(
+            "JT-C-ScaleAug: SpatialTransform scaling="
+            f"{self.scaling_range} (object-size 0.45..1.40), "
+            "p_scaling=0.2, p_synchronize_scaling_across_axes=1")
+
 
 class nnUNetTrainer_JTJBalanced(JTTrainerBase):
     """JT-J-Balanced: same as JT-J but L_total = L_early + 0.37 * L_mid.

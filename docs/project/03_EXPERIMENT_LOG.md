@@ -227,3 +227,41 @@ Multicenter 442例：外部测试； - Prospective 411例：前瞻测试。
 - 统计：Paired Bootstrap（10000，seed42，95% CI）full_error Δ 全部跨 0（Internal −0.011/−0.003；External −0.045/−0.091，vs E3/vs E0），**无统计学显著优势**。
 - 失败病例：Internal 1 例 Reference Axis 失败（保留未删），External 无；有效配对 620 / 853。
 - 归档：`experiments/HET_PSM/`（report.md、config.json、results/）；原始产物保留在 `local/het_psm/`，未修改 E0/E1/E2/E3/M1.1。
+
+### JT-C-ScaleAug｜小目标尺度增广（Fold 0）
+
+- Experiment ID：JT-C-ScaleAug
+- 状态：archived（Fold 0 300/300 epoch，exit 0，评价完成）
+- 研究问题：训练集 ID1 面积中位 8203 px，而 Fold 0 最困难验证病例仅 1804 px。默认 `SpatialTransform` 的 scaling 下限 0.7 是否不足以覆盖"典型训练病例缩小到小目标尺度"的情形？扩大缩放范围能否改善 ID1 与最终测量？
+- 方法：以 JT-C 为唯一对照，新 Trainer `nnUNetTrainer_JTCScaleAug`。**唯一改动**是 `SpatialTransform.scaling`；`p_scaling=0.2`、`p_synchronize_scaling_across_axes=1`、网络、Loss、优化器、300 epoch、fold_0_init.pth、Early EMA 选模、评价管线全部不变，仅用早孕数据。
+- 参数方向注记（必须保留）：`batchgeneratorsv2` 的 `scaling` 是坐标缩放，与物体尺寸互为倒数。首次配置的 `(0.45,1.4)` 语义错误——实际会**放大**解剖；正式训练使用 **`(0.714, 2.222)`**，对应物体尺寸倍率 **0.45–1.40**，即真正的小目标压缩方向。该值由启动脚本与训练日志确认（`launcher.log`、`training_log_2026_12_1_17_00_04.txt`）。
+- 结果（Fold 0，n=125，0 例测量失败）：Best Epoch 269（EMA pseudo Dice 0.9337）。Full Angle MAE **3.580 → 3.880**（Δ +0.300，95% CI [+0.034,+0.610]，唯一 CI 不含 0 的主指标，方向为恶化）；Card 3.341→3.407（Δ +0.066，CI 跨 0）；Reference 2.292→2.984（Δ +0.691，CI [−0.068,+2.104] 跨 0）；Mean Dice 0.9359→0.9354（CI 跨 0）；ID1 Dice 0.9127→0.9095，ID1 HD95 14.67→**20.63**；ID4 Dice 0.9684→0.9666。Acc<5° Full 76.8%→76.8%。
+- 敏感性：目标病例再次丢失 ID1（Dice 0.114→0.000，Ref 1.5°→85.3°）。排除该单例后（n=124，仅敏感性）Reference Δ 降至 +0.021°（跨 0），但 **Full Δ 仍为 +0.302° [+0.031,+0.608]，依然显著恶化** → Full 退化是多例分布性退化，非单例驱动。
+- 结论：**Fold 0 上尺度增广未带来任何获益，并显著恶化 Full Angle。**"训练尺度不匹配导致小 ID1 失败"的假设未获支持：在 ID1 最小的四分位层（<6701 px，n=22）Dice 与 Full MAE 均未改善。出现"Mean Dice 基本不变而 Full Angle 显著恶化"的解耦，提示 Dice 对 ID1 空间结构关系不敏感。不建议据此扩到其余四折，也不建议继续调该增广参数。仅单折，不是五折或泛化结论。
+- 归档：`reports/JT-C_ScaleAug_fold0_evaluation.md`；Trainer 在 `experiments/JT/jt_trainer.py`，启动脚本 `experiments/JT/scripts/26_train_jt_c_scaleaug_fold0.sh`；原始产物留在 `local/phase0/jt_formal/JT-C-ScaleAug/` 与 `local/phase0/jt_eval_best/JT-C-ScaleAug/`，未修改历史实验。
+
+### CA-1｜Card Axis 几何方法比较（Fold 0）
+
+- 状态：archived（纯离线再计算，未训练、未推理、未改 GT/Fold/checkpoint/后处理）
+- 研究问题：固定几何基线的 Card Axis 采用 ID4/ID5 各自 OBB 长轴的双角加权平均。是否存在更合适的几何估计（PCA、Trimmed PCA、椭圆拟合、质心连线）？
+- 设计：JT-C Fold 0 的 125 例，ID4/ID5 预测 Mask 与 Reference 轴全部冻结，只替换 Card Axis 提取方法；五种方法各 125/125 成功。**初次实现把 ID4、ID5 合并成单一点云**属几何定义错误，其结果作废并保留以备追溯；正式结果为逐区域独立拟合后按 `area × max(aspect−1, 0.05)` 融合。
+- 结果：基线 OBB 的 Card MAE 3.341° 仍为最优或并列最优；逐区域 PCA / Trimmed PCA / 椭圆拟合均未带来收益，部分显著更差。
+- 结论：换几何估计器不解决 Card 误差，瓶颈更可能在"分割区域"或"几何定义 vs 医生手绘功能轴"的对齐，从而引出 CA-2 的 Oracle 检验。**仅 Fold 0、125 例，不代表五折或外部泛化。**
+- 归档：`reports/card_axis_geometry_v1.md`；病例级结果（含 UID）保留在 `local/phase0/card_axis_geometry/`，不入 Git。
+
+### CA-2｜ID4 / ID5 独立 Oracle 分析（Fold 0）
+
+- 状态：archived（纯离线再计算，未训练、未推理、未改 GT/Fold/checkpoint/后处理）
+- 研究问题：Card Axis 的剩余误差究竟来自 ID4/ID5 分割不足，还是来自固定几何映射与医生测量定义之间的偏差？两者各自贡献多少？
+- 设计：JT-C Fold 0 的 **125 例（Ne 115 / Po 10）**，四组 Oracle：
+  - A = 预测 ID4 + 预测 ID5（当前基线）
+  - B = **GT ID4** + 预测 ID5
+  - C = 预测 ID4 + **GT ID5**
+  - D = **GT ID4 + GT ID5**
+  仅替换 ID4/ID5 像素标签，Reference 轴与其余类别逐例保持不变（四变体 Reference 指标逐位相同，一致性对照通过）；几何、角度定义、后处理均未改动，全部 125 例参与，无剔除。
+- 结果：Card MAE **3.341°（A）→ 2.998°（B）/ 3.089°（C）/ 3.016°（D）**；Full Angle MAE 3.580 → 3.347 / 3.380 / 3.414。配对 Bootstrap（10000 次、seed 42、按病例配对，以 A 为基线）：B−A Card −0.343 [−0.654,−0.073] 显著；D−A Card −0.325 [−0.680,−0.001] 临界显著；C−A Card −0.252 跨 0。**Full Angle 三组改善（−0.233 / −0.200 / −0.166）95% CI 均跨 0，无一显著。**
+- ID4 与 ID5：单区域 OBB 轴相对各自金标准同区域轴的 MAE 为 1.981° / 1.926°，B 与 C 的对比（D−B、D−C、B−C）全部跨 0 → **无显著主导侧**，两区域修正近似等价且高度冗余。
+- 残余地板：拿到完美双区域后 Card 仍有 **3.016°**（Acc<5° 83.2%、P95 8.61°），9/125 例仍 >7°，预测与金标准 Card 误差病例级相关 r=0.766 → 这部分残差随病例而非随分割质量变化。
+- 结论：**单一或联合修复 ID4/ID5 分割都不能显著改善最终 Full Angle；约 3° 的 Card 残余误差主要属于几何映射层面的偏差**（左右心脏各自 OBB 长轴加权平均 ≠ 医生手绘功能轴），分割精度提升空间已很窄。**仅 Fold 0、125 例内部验证，不是五折，也不构成泛化结论。**Po 仅 10 例，其分层观察仅作探索。
+- 下一步：进入双轴误差归因（阶段 B）与几何后处理实验（阶段 C），用 GT Oracle 先确定理论上限，再评价预测 Mask 上的实际收益。
+- 归档：`reports/card_axis_oracle_v1.md`；`case_level_card_oracle.csv` 含逐例四变体角度、误差与权重，**必须留在 local**，其余聚合 CSV 亦保留于 `local/phase0/card_axis_oracle/`。
