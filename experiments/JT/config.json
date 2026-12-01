@@ -1,0 +1,297 @@
+{
+  "experiment_id": "JT-fold0",
+  "scope": "Fold 0 only (125-case internal validation). NOT a five-fold result.",
+  "archived_at": "2026-12-01",
+  "hypothesis": "Cross-gestational joint training on a shared encoder (early + mid batches, one optimizer.step per pair) transfers mid-trimester anatomical priors to early-trimester segmentation and reduces Mask-derived Full Angle error. Secondary: if not, is the mid branch merely overpowering the early branch (L_total = L_early + 1.0*L_mid)?",
+  "arms": {
+    "JT-C": {
+      "mid_branch": "present but never updated",
+      "loss": "L_early",
+      "trainer": "nnUNetTrainer_JTC"
+    },
+    "JT-J": {
+      "mid_branch": "updated",
+      "loss": "L_early + 1.0 * L_mid",
+      "trainer": "nnUNetTrainer_JTJ"
+    },
+    "JT-J-Balanced": {
+      "mid_branch": "updated",
+      "loss": "L_early + 0.37 * L_mid",
+      "trainer": "nnUNetTrainer_JTJBalanced",
+      "note": "0.37 is a fixed constant chosen from a prior Fold-0 gradient-norm diagnostic, NOT tuned on validation data"
+    }
+  },
+  "sole_variables": [
+    "JT-C -> JT-J: whether the mid branch receives gradient updates",
+    "JT-J -> JT-J-Balanced: mid_loss_weight 1.00 -> 0.37"
+  ],
+  "network": {
+    "class": "experiments.JT.jt_unet.JTPlainConvUNet",
+    "base": "PlainConvUNet (nnU-Net 2d)",
+    "shared": "encoder (8 stages, features [32,64,128,256,512,512,512,512])",
+    "decoders": {
+      "early_decoder": 7,
+      "mid_decoder": 9
+    },
+    "mid_label_mapping": {
+      "raw 0-7": "0-7 (unchanged)",
+      "raw 9": "training 8",
+      "raw 8": "ignore 255 (unsupervised)"
+    },
+    "loss": "nnU-Net native DC_and_CE_loss + DeepSupervisionWrapper (not re-implemented)"
+  },
+  "data": {
+    "early": {
+      "dataset": "Dataset501_EarlyRetroCardiac",
+      "config": "2d",
+      "plans": "nnUNetPlans",
+      "fold": 0,
+      "train": 496,
+      "val": 125
+    },
+    "mid": {
+      "dataset": "Dataset503_MidPregnancyCardiac",
+      "data_identifier": "nnUNetPlansFrom501_2d",
+      "fold": "all",
+      "train": 890,
+      "monitor": 0
+    },
+    "fold_source": "E0 frozen local/phase0/fold_v2.csv + splits_final.json (not regenerated)",
+    "gt": "local/phase0/fixed_gt_v1.csv (label_gold only)",
+    "epoch_length": "early loader decides; mid loader cycles (CyclingLoader)"
+  },
+  "training": {
+    "epochs": 300,
+    "iterations_per_epoch": 250,
+    "val_iterations_per_epoch": 50,
+    "batch_size": 5,
+    "patch_size": [
+      768,
+      768
+    ],
+    "optimizer": "nnU-Net stock SGD, initial_lr 1e-2, poly schedule, weight_decay 3e-5",
+    "optimizer_state": "independently initialised per arm (never inherited from JT-C)",
+    "updates_per_pair": 1,
+    "model_selection": "early validation EMA pseudo Dice ONLY; mid validation and external data never used",
+    "init_checkpoint": "local/phase0/jt_formal_init/fold_0_init.pth",
+    "init_sha256": "0a31e8629bd462f5bbf3ef3821fc3cf66561b5e2f2ba2943e59c97fccd0c82a3",
+    "init_tensors": 408,
+    "init_parameter_digest": "f707d58aa1d6761ae3102348a95487ec876febddee33ebbe7c09ec195bbdff4d",
+    "init_composition": "encoder <- E1-pre; mid_decoder <- E1-pre decoder excl. seg_layers; early_decoder and both seg_layers random"
+  },
+  "completion": {
+    "JT-C": {
+      "status": "DONE",
+      "epochs_completed": 300,
+      "start": "2026-11-30 11:50:52",
+      "end": "2026-11-30 13:48:18",
+      "exit_code": 0,
+      "mean_epoch_seconds": 22.1,
+      "mean_val_dice_final": 0.9361
+    },
+    "JT-J": {
+      "status": "DONE",
+      "epochs_completed": 300,
+      "start": "2026-11-30 14:34:57",
+      "end": "2026-11-30 23:59:25",
+      "exit_code": 0,
+      "mean_epoch_seconds": 111.5,
+      "mean_val_dice_final": 0.9339
+    },
+    "JT-J-Balanced": {
+      "status": "DONE",
+      "epochs_completed": 300,
+      "start": "2026-12-01 01:20:19",
+      "end": "2026-12-01 10:23:11",
+      "exit_code": 0,
+      "mean_epoch_seconds": 107.2,
+      "mean_val_dice_final": 0.9351
+    }
+  },
+  "best_checkpoints": {
+    "JT-C": {
+      "best_epoch": 278,
+      "ema_pseudo_dice": 0.93349,
+      "checkpoint_best_sha256": "3503155125489f44bfd7310f1b20dce43e7449d526223a58e0c63531ae7e38e7",
+      "checkpoint_final_sha256": "ed0e3eb5e66a42c8b971ffca34bb878278415deee01c8e288783d92a0bbaadc4"
+    },
+    "JT-J": {
+      "best_epoch": 291,
+      "ema_pseudo_dice": 0.93292,
+      "checkpoint_best_sha256": "87deaef34137b8c891f27d25efebe385b80851d6c10a2fa7c746caa3b6d1276a",
+      "checkpoint_final_sha256": "8ee8eb3225a33d6ec7e53ed9ce2344a0a716bffb53f19b1c31ebc536fbe8e0c6"
+    },
+    "JT-J-Balanced": {
+      "best_epoch": 279,
+      "ema_pseudo_dice": 0.93457,
+      "checkpoint_best_sha256": "e55c42173626c0e2397cb8bfd4d07c0f85cc1939e8b536a9df0b6d320e7aeb51",
+      "checkpoint_final_sha256": "ae0f913a0804b2f4eb02ba654c8ee46ef919b326d578035bba608b18a648b6e8"
+    }
+  },
+  "evaluation": {
+    "status": "complete (fold_0 internal validation)",
+    "protocol": "frozen GT/fold/geometry, checkpoint_best, --disable_tta",
+    "geometry_pipeline": "src/cardiac_axis/evaluate.py",
+    "n_cases": 125,
+    "n_valid_pred": 125,
+    "n_full_error_valid": 125,
+    "measurement_failures": 0,
+    "paired_unit": "case uid",
+    "cohort_match": "uid_identical, 125/125/125, 0 duplicates",
+    "stratification": [
+      "Ne",
+      "Po"
+    ]
+  },
+  "results_fold0_internal_125": {
+    "JT-C": {
+      "full_MAE": 3.5798,
+      "full_MedAE": 2.6736,
+      "full_P90": 7.841,
+      "full_P95": 10.0645,
+      "card_MAE": 3.3411,
+      "ref_MAE": 2.2924,
+      "dice": 0.93594,
+      "iou": 0.88878,
+      "hd95": 9.8892,
+      "id1_dice": 0.91266,
+      "id6_dice": 0.96374
+    },
+    "JT-J": {
+      "full_MAE": 3.7253,
+      "full_MedAE": 2.4022,
+      "full_P90": 8.2317,
+      "full_P95": 9.3906,
+      "card_MAE": 3.5774,
+      "ref_MAE": 3.0019,
+      "dice": 0.93374,
+      "iou": 0.88486,
+      "hd95": 10.4846,
+      "id1_dice": 0.91254,
+      "id6_dice": 0.96286
+    },
+    "JT-J-Balanced": {
+      "full_MAE": 3.7634,
+      "full_MedAE": 2.7661,
+      "full_P90": 8.0696,
+      "full_P95": 9.0355,
+      "card_MAE": 3.4292,
+      "ref_MAE": 2.9048,
+      "dice": 0.93506,
+      "iou": 0.88728,
+      "hd95": 10.2709,
+      "id1_dice": 0.91106,
+      "id6_dice": 0.9632
+    }
+  },
+  "stratified": {
+    "Ne": {
+      "n": 115,
+      "JT-C": {
+        "full_MAE": 3.2787,
+        "card_MAE": 3.0761,
+        "ref_MAE": 2.2463,
+        "dice": 0.94228
+      },
+      "JT-J": {
+        "full_MAE": 3.345,
+        "card_MAE": 3.2459,
+        "ref_MAE": 3.0252,
+        "dice": 0.94022
+      },
+      "JT-J-Balanced": {
+        "full_MAE": 3.5196,
+        "card_MAE": 3.1938,
+        "ref_MAE": 2.9087,
+        "dice": 0.94128
+      }
+    },
+    "Po": {
+      "n": 10,
+      "JT-C": {
+        "full_MAE": 7.0431,
+        "card_MAE": 6.3885,
+        "ref_MAE": 2.8223,
+        "dice": 0.86303
+      },
+      "JT-J": {
+        "full_MAE": 8.0984,
+        "card_MAE": 7.3892,
+        "ref_MAE": 2.734,
+        "dice": 0.8592
+      },
+      "JT-J-Balanced": {
+        "full_MAE": 6.5679,
+        "card_MAE": 6.1373,
+        "ref_MAE": 2.8603,
+        "dice": 0.86352
+      }
+    }
+  },
+  "paired_statistics": {
+    "ci": "95% percentile paired bootstrap, resampled by case uid",
+    "n_resamples": 10000,
+    "seed": 42,
+    "rng": "numpy.random.default_rng(seed) -> rng.integers(0, n, size=(10000, n)); CI = 2.5/97.5 percentile of resampled means",
+    "provenance": "Not stored in the source summary.json / comparison_summary.json. Values taken from the prior evaluation record and then VERIFIED by exact re-derivation from the archived case-level metrics.",
+    "verification": {
+      "method": "Read-only re-derivation from local/phase0/jt_eval_best/JT-C_JT-J_JT-J-Balanced/fold_0/paired_case_level.csv (125 rows); no metric was recomputed or changed.",
+      "paired_bootstrap_csv": "36/36 rows (ALL + Ne + Po, 3 comparisons x 4 metrics) reproduce delta_ci_lo/delta_ci_hi bit-exactly",
+      "paired_bootstrap_excl_outlier_csv": "12/12 rows reproduce bit-exactly (n=124 after removing the single |delta_ref| = 86.667 case)",
+      "identifier_checks": {
+        "seed": "only seed 42 in 0..200 reproduces the recorded CI exactly",
+        "n_resamples": "n=10000 reproduces exactly; 1000/5000/20000 do not",
+        "rng_family": "numpy.random.default_rng reproduces; legacy RandomState(42) does not",
+        "note": "The generating script is not present on disk; the parameter set is inferred from bit-exact reproduction and confirmed against the prior evaluation record."
+      }
+    },
+    "primary_paired_n": 125,
+    "sensitivity_excl_outlier_n": 124,
+    "headline": "No ALL-cohort comparison has a CI excluding zero. JT-C has the best point estimate on Full Angle (3.580)."
+  },
+  "outlier_diagnosis": {
+    "description": "One Ne case; GT ID1 (thoracic vertebra) small and partially occluded",
+    "JT_C_id1_pixels": 656,
+    "joint_arms_id1_dice": 0.0,
+    "gt_id1_pixels": 1804,
+    "id6_area_px": {
+      "JT-C": 45272,
+      "JT-J": 45198,
+      "GT": 43994
+    },
+    "reference_axis_rotation_deg": "~127 -> ~41",
+    "counterfactual_error_deg": 13.12,
+    "observed_error_deg": 88.18,
+    "corr_dref_vs_did1": -0.596,
+    "corr_dref_vs_did6": 0.375,
+    "case_not_deleted": true
+  },
+  "mechanism_probe": {
+    "scope": "JT-J checkpoint_best, 3 early + 3 mid batches, forward/backward only, no optimizer.step",
+    "mean_encoder_gradient_cosine": -0.016,
+    "mid_over_early_grad_norm": "~2.7x on average, 3-5.6x in deep stages"
+  },
+  "verdict": {
+    "statistical": "No Fold-0 Full Angle difference between arms (all ALL-cohort CIs cross 0). Point estimates favour JT-C. Balanced 0.37 down-weighting did not change the early-task outcome.",
+    "clinical": "Joint training did NOT demonstrate a measurement benefit on Fold 0.",
+    "caveat": "Single fold, 125 internal cases, no external/prospective evaluation. Not a five-fold or generalisation conclusion.",
+    "next_step": "Diagnose ID1 stability across folds before spending compute on folds 1-4; if continuing, use semantic-aligned sharing (mid ID5<->early ID1, mid ID6<->early ID6) instead of scalar reweighting."
+  },
+  "environment_variables_required": {
+    "nnUNet_raw": "$PWD/local/nnunet_raw",
+    "nnUNet_preprocessed": "$PWD/local/nnunet_preprocessed",
+    "nnUNet_extTrainer": "$PWD/experiments",
+    "nnUNet_results": "$PWD/local/phase0/jt_formal/<ARM>/results_nnunet",
+    "JT_INIT_CHECKPOINT": "$PWD/local/phase0/jt_formal_init/fold_0_init.pth",
+    "JT_MID_PREPROCESSED": "$PWD/local/mid_pretraining/preprocessed/Dataset503_MidPregnancyCardiac",
+    "JT_MID_DATA_IDENTIFIER": "nnUNetPlansFrom501_2d",
+    "JT_MID_FOLD": "all"
+  },
+  "archive_contents": {
+    "report": "experiments/JT/report.md",
+    "metrics": "experiments/JT/metrics/",
+    "checkpoints_sha256": "experiments/JT/checkpoints_sha256/",
+    "code": "experiments/JT/*.py, experiments/JT/scripts/",
+    "excluded": "checkpoints, images, masks, predictions, logs, uid-bearing case CSVs -- all remain under local/ only"
+  }
+}

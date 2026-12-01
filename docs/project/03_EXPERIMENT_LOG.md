@@ -189,6 +189,25 @@ Multicenter 442例：外部测试； - Prospective 411例：前瞻测试。
 - GPU：物理 GPU 3（smoke 时该卡有他人约 13 GB 进程，剩余显存充足，未抢占）
 - 下一步：用户批准后启动五折正式训练
 
+### JT-C / JT-J / JT-J-Balanced｜跨孕期联合训练（共享 Encoder）
+
+- Experiment ID:JT-fold0(仅 Fold 0)
+- 状态:archived(**仅 Fold 0**;三组各 300/300 Epoch 完成,公开评价与配对统计完成;Fold 1–4 未启动)
+- 研究问题:用中孕期数据做联合训练,共享 encoder 是否改善早孕期 **Full Angle** 测量?若否,是否只是中孕分支梯度过强?
+- 架构:`JTPlainConvUNet` = 共享 encoder(E1-pre)+ 独立 `early_decoder`(7 类)与 `mid_decoder`(9 类);一个 early batch 配对一个 mid batch,**每对一次 `optimizer.step()`**;Early Loader 定 epoch 长度,Mid Loader 循环
+- 中孕标签映射:raw 0–7 → 0–7;raw 9 → 8;raw 8 → ignore 255(不监督);见 `experiments/JT/jt_labels.py`
+- 三组唯一变量:JT-C(中孕分支不更新,Loss=`L_early`)→ JT-J(`+1.00·L_mid`)→ JT-J-Balanced(`+0.37·L_mid`)
+- 数据:Early `Dataset501` fold_0(496 train / 125 val);Mid `Dataset503` fold=all(890);Fold/GT/几何/E0 冻结版本,未重新生成
+- 训练:300 epoch,250 iter/epoch,50 val iter,batch 5,patch 768²,nnU-Net stock SGD(lr 1e-2, poly, wd 3e-5);三组优化器状态各自独立初始化
+- 初始化:`local/phase0/jt_formal_init/fold_0_init.pth`,SHA256 `0a31e8629bd462f5bbf3ef3821fc3cf66561b5e2f2ba2943e59c97fccd0c82a3`(408 tensors;encoder+两 decoder 全量);**未使用 JT-C 训练后权重或 smoke checkpoint**
+- 选模:仅 Early Validation **EMA Pseudo Dice**;中孕验证与外部数据均不参与
+- 完成情况(DONE, exit 0):JT-C 2026-11-30 11:50:52→13:48:18;JT-J 14:34:57→23:59:25;JT-J-Balanced 2026-12-01 01:20:19→10:23:11(GPU 3)
+- 结果(Fold 0, n=125, 0 例测量失败):Full Angle MAE **JT-C 3.580 / JT-J 3.725 / JT-J-Balanced 3.763**;Card 3.341 / 3.577 / 3.429;Reference 2.292 / 3.002 / 2.905;Dice 0.9359 / 0.9337 / 0.9351;HD95 9.889 / 10.485 / 10.271
+- 统计:全队列配对 Bootstrap 95% CI **全部跨 0**,三组不可区分,点估计偏向 JT-C;Ne(n=115)中 Balanced−JT-C Full = +0.241 [+0.009, +0.476](CI 排除 0);Po(n=10)仅探索性。配对 Bootstrap 参数:10000 次重采样、seed 42、`default_rng`、95% 百分位 CI(源 summary 未含这两个字段,取自此前评价记录,并由病例级数据逐位复现 48/48 条 CI 确认)
+- 机制诊断:组间差异由一个 ID1(胸椎)分割失败病例主导(该例 ID1 Dice 0.000→参考轴旋转约 90°;反事实重建误差 13.1° vs 观测 88.2°;排除后三组差距 ≤ 0.17°)。梯度探针:encoder 上 early/mid 梯度平均余弦 ≈ −0.016,Mid 范数约 2.7×(深层 3–5.6×)
+- 结论:**Fold 0 上联合训练未带来临床测量收益;0.37 降权未改变早孕任务结果。仅单折,不是五折或泛化结论。**
+- 归档:`experiments/JT/`(report.md、config.json、metrics/、checkpoints_sha256/、代码与脚本、tests/);原始产物保留在 `local/phase0/jt_formal/` 与 `local/phase0/jt_eval_best/`,未修改
+
 ## 7. 结果解释规则
 
 - Dice提升、Full Angle MAE不变：不能宣称临床测量改善。

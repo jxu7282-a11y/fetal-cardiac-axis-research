@@ -168,6 +168,14 @@ Full Angle是最终临床目标。不得只用Dice提升宣称研究成功。
 
 每个箭头都需要证据。不能从“Dice变好”直接推导“临床测量变准”。
 
+## 附：JT-C / JT-J / JT-J-Balanced 归档小结（2026-12-01）
+
+跨孕期联合训练（共享 encoder + 独立 7/9 类 decoder，一个 early batch 配对一个 mid batch、每对一个 update）已在 **Fold 0** 完成对照：JT-C（中孕分支不更新，Loss = L_early）、JT-J（+1.00·L_mid）、JT-J-Balanced（+0.37·L_mid）。三组各 300/300 Epoch、同一冻结初始化、同一 early 更新次数与评价协议。
+
+结果：Full Angle MAE 为 JT-C 3.580 / JT-J 3.725 / JT-J-Balanced 3.763；**全队列配对 Bootstrap 95% CI 全部跨 0**，三组不可区分，点估计偏向 JT-C。0.37 降权未改变早孕期任务结果。组间差异主要由单一 ID1（胸椎）分割失败病例驱动，排除后三组各指标差距 ≤ 0.17°。
+
+**当前仅有 Fold 0（125 例内部验证），不是五折结论，也不构成泛化证据。** 详见 `experiments/JT/report.md`。
+
 ## 附：HET-PSM 归档小结（2026-11-28）
 
 跨孕周迁移对照已积累 E2（全网络迁移，阴性）、E3（encoder-only，阴性）、HET-PSM（side membership 层次预训练 + encoder-only）。HET-PSM 在 Full Angle MAE 上数值略优于 E0/E3（Internal 3.636、External 3.648），但配对 Bootstrap 95% CI 均跨 0，无统计学显著优势。当前证据链仍指向：中孕期表征可迁移，但未带来可显著区分的早孕期 Full Angle 测量改善。详见 `experiments/HET_PSM/report.md`。
