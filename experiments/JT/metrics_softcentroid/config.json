@@ -1,0 +1,114 @@
+{
+  "experiment_id": "JT-C-SoftCentroid-fold0",
+  "scope": "Fold 0 only (125-case internal retrospective validation). NOT five-fold, no external/prospective evaluation.",
+  "archived_at": "2026-12-02",
+  "hypothesis": "Adding differentiable ID1 (thoracic vertebra) soft-centroid supervision to JT-C improves ID1 localization and hence the Mask-derived Reference axis / Full Angle.",
+  "sole_change_vs_JT-C": "L_total = L_early + 0.1 * L_centroid on Early ID1 at the highest-resolution early logits. Network, data, sampling, optimizer, LR, updates, seed, EMA model selection, inference and post-processing unchanged.",
+  "softcentroid": {
+    "module": "experiments/JT/jt_softcentroid.py",
+    "trainer": "experiments/JT/jt_trainer.py::nnUNetTrainer_JTCSoftCentroid",
+    "lambda_centroid": 0.1,
+    "lambda_rationale": "experiments/JT/softcentroid_lambda_rationale.md (one-batch gradient-scale probe: loss-scale ratio ~0.07, encoder grad ratio ~0.59, near-orthogonal; fixed, no validation tuning)",
+    "gradient_scale_probe": "local/phase0/jt_formal/JT-C-SoftCentroid/probe/gradient_scale_probe.json",
+    "definition": "P=softmax(early logits full-res)[:,1]; c_pred=sum P*coord / sum P; c_gt=largest-8-connected-component centroid of GT ID1; per-case SmoothL1 on normalised coords; no argmax"
+  },
+  "init_checkpoint": {
+    "path": "local/phase0/jt_formal_init/fold_0_init.pth",
+    "sha256": "0a31e8629bd462f5bbf3ef3821fc3cf66561b5e2f2ba2943e59c97fccd0c82a3",
+    "tensors": 408,
+    "parameter_digest": "f707d58aa1d6761ae3102348a95487ec876febddee33eb7c09ec195bbdff4d"
+  },
+  "training": {
+    "epochs_completed": 300,
+    "start": "2026-12-01 19:35:38",
+    "end": "2026-12-02 02:33:17",
+    "goal_gpu": "physical GPU 7 (ScaleAug reserved GPU 3, untouched)",
+    "mean_epoch_seconds": 84,
+    "best_epoch": 260,
+    "best_ema_pseudo_dice": 0.9350215792655945
+  },
+  "checkpoints": {
+    "best_sha256": "12128f61ec38da17f489bacb9d5533c63b971f78313fd91e8e4e35faa6ce1c19",
+    "final_sha256": "f48bcf2b4fc315b1419bb97e51e6760c842e87bfaa6ee376b19cfc656c3d925d",
+    "note": "checkpoint_best (epoch 260) used for evaluation; epoch-300 checkpoint_final NOT used"
+  },
+  "evaluation": {
+    "status": "complete (fold_0 internal, checkpoint_best, 125 cases)",
+    "protocol": "src/cardiac_axis/evaluate.py; frozen GT/fold; nnU-Net default perform_actual_validation (mirroring), identical to JT-C --val",
+    "n_cases": 125,
+    "n_valid_pred": 125,
+    "n_full_error_valid": 125,
+    "measurement_failure_rate": 0.0,
+    "stratif": "Ne 115 / Po 10"
+  },
+  "results_fold0_internal_125": {
+    "SoftCentroid": {
+      "full_MAE": 3.6821435497214816,
+      "full_MedAE": 2.6099042120483062,
+      "full_P95": 9.076332467872907,
+      "card_MAE": 3.351235409737987,
+      "ref_MAE": 2.9753111933312058,
+      "dice_mean": 0.935748236404729
+    },
+    "JT-C": {
+      "full_MAE": 3.579816412585798,
+      "full_MedAE": 2.673608828372892,
+      "full_P95": 10.064510426896268,
+      "card_MAE": 3.341060436297753,
+      "ref_MAE": 2.2924133139736798,
+      "dice_mean": 0.9359380539989817
+    }
+  },
+  "paired_bootstrap": {
+    "n_boot": 10000,
+    "seed": 42,
+    "unit": "case uid",
+    "delta": "SoftCentroid - JT-C",
+    "family": [
+      "full_error",
+      "card_error",
+      "ref_error",
+      "dice_id1",
+      "dice_id4",
+      "dice_id5",
+      "dice_id6",
+      "dice_mean_present",
+      "id1_centroid_dist",
+      "hd95_mean"
+    ],
+    "holm_correction": "applied within ALL family",
+    "file": "experiments/JT/metrics_softcentroid/paired_bootstrap.csv"
+  },
+  "sensitivity_excl_ref_outlier": "experiments/JT/metrics_softcentroid/paired_bootstrap_excl_outlier.csv (n=124)",
+  "cohort_audit": {
+    "n_JT-C": 125,
+    "n_SoftCentroid": 125,
+    "uid_sets_identical": true,
+    "duplicate_uid": {
+      "JT-C": 0,
+      "SoftCentroid": 0
+    },
+    "manual_full_angle_identical": true,
+    "valid_pred": {
+      "JT-C": 125,
+      "SoftCentroid": 125
+    },
+    "nan_full_error": {
+      "JT-C": 0,
+      "SoftCentroid": 0
+    },
+    "corr_delta_full_vs_delta_dice_id1": -0.0462535986411017,
+    "corr_delta_full_vs_delta_cd_id1": -0.015507650548413979,
+    "corr_delta_ref_vs_delta_cd_id1": 0.9851610410062622
+  },
+  "verdict": {
+    "card_axis": "No change (Card MAE +0.01 deg, CI crosses 0).",
+    "full_angle": "No improvement; point estimate +0.10 deg worse, CI crosses 0, p=0.28, ns after Holm.",
+    "segmentation": "ID4 Dice -0.0014 (Holm-adjusted p=0.022, but ~0.14% relative -> not practically meaningful); ID1/ID5/ID6/mean Dice unchanged.",
+    "id1_localization": "ID1 Dice/Recall/Precision unchanged; one new ID1-collapse case (Dice 0) appears.",
+    "statistical": "No statistically significant or practically meaningful benefit on any clinical/geometric endpoint.",
+    "external": "Not run; Internal-only conclusion.",
+    "recommendation": "Do not retain SoftCentroid as-is: Fold-0 shows no benefit and slight Full Angle worsening. Single-fold only."
+  },
+  "artifacts_local": "local/phase0/jt_formal/JT-C-SoftCentroid/ (checkpoints, predictions, uid-bearing case CSVs) -- not committed"
+}

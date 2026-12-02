@@ -1,0 +1,21 @@
+{
+  "n_JT-C": 125,
+  "n_SoftCentroid": 125,
+  "uid_sets_identical": true,
+  "duplicate_uid": {
+    "JT-C": 0,
+    "SoftCentroid": 0
+  },
+  "manual_full_angle_identical": true,
+  "valid_pred": {
+    "JT-C": 125,
+    "SoftCentroid": 125
+  },
+  "nan_full_error": {
+    "JT-C": 0,
+    "SoftCentroid": 0
+  },
+  "corr_delta_full_vs_delta_dice_id1": -0.0462535986411017,
+  "corr_delta_full_vs_delta_cd_id1": -0.015507650548413979,
+  "corr_delta_ref_vs_delta_cd_id1": 0.9851610410062622
+}

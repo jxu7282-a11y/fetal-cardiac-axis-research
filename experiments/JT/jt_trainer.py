@@ -45,6 +45,7 @@ from experiments.JT.jt_init import (
 )
 from experiments.JT.jt_labels import MID_IGNORE_LABEL
 from experiments.JT.jt_loss import build_early_loss, build_mid_loss
+from experiments.JT.jt_softcentroid import ID1_INDEX, SoftCentroidLoss
 from experiments.JT.jt_unet import JTPlainConvUNet
 
 __all__ = [
@@ -53,6 +54,7 @@ __all__ = [
     "nnUNetTrainer_JTJ",
     "nnUNetTrainer_JTJBalanced",
     "nnUNetTrainer_JTCScaleAug",
+    "nnUNetTrainer_JTCSoftCentroid",
     "EARLY_NUM_CLASSES",
     "MID_NUM_CLASSES",
 ]
@@ -587,3 +589,77 @@ class nnUNetTrainer_JTJBalanced(JTTrainerBase):
 
     join_mid = True
     mid_loss_weight = 0.37
+
+
+class nnUNetTrainer_JTCSoftCentroid(JTTrainerBase):
+    """JT-C + differentiable ID1 (thoracic vertebra) centroid supervision.
+
+    Identical to ``nnUNetTrainer_JTC`` in every respect -- same network, same
+    frozen ``fold_0_init.pth``, same early-only data pipeline, same optimizer /
+    LR / update count / 300-epoch horizon, same early-validation EMA pseudo-Dice
+    model selection, Mid branch never updated -- except the early training loss
+    gains one term:
+
+        L_total = L_early + lambda_centroid * L_centroid
+
+    where ``L_centroid`` is the per-case SmoothL1 distance between the
+    differentiable ID1 softmax-probability centroid and the GT ID1-mask centroid
+    at the highest-resolution early logits (``experiments/JT/jt_softcentroid.py``).
+
+    ``lambda_centroid`` is a fixed, pre-registered constant (see
+    ``experiments/JT/softcentroid_lambda_rationale.md``); it is NOT tuned on the
+    validation set.  Validation, inference, post-processing, Dice/CE and the Mid
+    branch are untouched.
+    """
+
+    join_mid = False
+    # Fixed, pre-registered per experiments/JT/softcentroid_lambda_rationale.md
+    lambda_centroid = 0.1
+
+    def __init__(self, plans, configuration, fold, dataset_json,
+                 device=torch.device("cuda")):
+        super().__init__(plans, configuration, fold, dataset_json, device)
+        self.softcentroid_loss = SoftCentroidLoss(class_index=ID1_INDEX)
+        self._jt_sc_last = {}
+
+    def train_step(self, batch: dict) -> dict:
+        # Early-only path (identical to JT-C); add the centroid term.
+        data_e, target_e = self._to_device(batch)
+        self._jt_batches_seen += 1
+
+        self.optimizer.zero_grad(set_to_none=True)
+        ctx = (autocast(self.device.type, enabled=True)
+               if self.device.type == "cuda" else dummy_context())
+        with ctx:
+            out_e = self._forward_early(data_e)
+            l_e = self.loss_early(out_e, target_e)
+            # highest-resolution early logits / labels (deep supervision level 0)
+            logits_full = out_e[0] if isinstance(out_e, (list, tuple)) else out_e
+            target_full = target_e[0] if isinstance(target_e, (list, tuple)) else target_e
+            l_c = self.softcentroid_loss(logits_full, target_full)
+            loss = self.early_loss_weight * l_e + self.lambda_centroid * l_c
+        self._jt_sc_last = dict(self.softcentroid_loss.last_diagnostics)
+        self._backward_step(loss)
+        return {
+            "loss": float(loss.detach().cpu()),
+            "loss_early": float(l_e.detach().cpu()),
+            "loss_mid": 0.0,
+            "loss_centroid": float(l_c.detach().cpu()),
+        }
+
+    def on_train_epoch_end(self, train_outputs):
+        outputs = collate_outputs(train_outputs)
+        loss_here = float(np.mean(outputs["loss"]))
+        early_here = float(np.mean(outputs["loss_early"]))
+        cent_here = float(np.mean(outputs["loss_centroid"])) if "loss_centroid" in outputs else float("nan")
+        self.logger.log("train_losses", loss_here, self.current_epoch)
+        self.print_to_log_file(
+            f"JT-SoftCentroid train loss: total={loss_here:.4f} "
+            f"early={early_here:.4f} centroid={cent_here:.4f} "
+            f"lambda={self.lambda_centroid}")
+
+    def initialize(self):
+        super().initialize()
+        self.print_to_log_file(
+            f"JT-C-SoftCentroid: lambda_centroid={self.lambda_centroid} "
+            f"(fixed, pre-registered; early ID1 only; Mid branch unchanged)")
