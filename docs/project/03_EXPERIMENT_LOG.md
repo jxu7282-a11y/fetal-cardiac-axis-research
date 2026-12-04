@@ -2,7 +2,7 @@
 
 **文档版本：** v1.0  
 **整理日期：** 2026-11-23  
-**状态：** E0/E1/E2/E3/HET-PSM/M1/M1.1/JT Fold 0 已归档；Card Axis 几何路线已关闭；S1 仅完成 R0-0/R0-2/R0-1；Phase 13–15 已归档（2026-12-04 更新，未启动新训练）
+**状态：** E0/E1/E2/E3/HET-PSM/M1/M1.1/JT Fold 0 已归档；Card Axis 几何路线已关闭；S1 仅完成 R0-0/R0-2/R0-1；Phase 13–17 及后续可行性研究已归档（2026-12-04 更新，未启动新训练）
 
 ## 1. 当前研究假设
 
@@ -273,6 +273,18 @@ Multicenter 442例：外部测试； - Prospective 411例：前瞻测试。
 - 研究问题:定位前瞻 Po Skeleton-mid 恶化的病例级机制,并比较 AI 与高年资医生个体平均/组共识的差距。
 - 结果:前瞻 Po 11 例中单例配对差 +49.12°,单独贡献 +4.47° MAE(占总体配对差 145%);移除后其余 10 例配对差 −1.53°。该例 Pred 走廊骨架 1→2 个连通分量、分叉 2→6,Pred ID4 亦出现 2 个分量;Skeleton-mid 与 GT 相差 57.83°,而 OBB 仅差 4.51°。Ne 的改善为分布性:全体 Ne −0.54°,外部 Ne −0.52°。
 - 结论:失败主轴是 Card 骨架拓扑/中段提取异常与分割碎片,而非总体 Dice;Skeleton-mid 不应无条件替换 OBB。归档:`reports/card_axis_skeleton_mid_failure_case_audit_v1.md`;病例级表与匿名图留在 `local/phase15/`,不入 Git。
+
+### 2026-12-04｜Phase 16、Phase 17 与后续可行性研究归档摘要
+
+- 状态:archived(仅复用已有结果与公开报告;未训练、未推理、未重算历史指标)
+- Phase 16:全队列 Pred ID4/ID5 多连通 38/1474,Po 综合拓扑异常 25/69;Po 多连通组 Card OBB MAE 20.82°、非多连通组 5.11°,支持 Po 碎片/骨架质量门假设,不支持全局重训或阈值搜索。归档:`reports/card_axis_pred_mask_topological_quality_audit_v1.md`。
+- Phase 17 / M06:GT 1474 例上 M06-A Tensor Voting 3.722° vs OBB 2.993°,方向相关 0.997;M06-B 无连续内中轴链,M06-C 未达 coherence≥0.30,SCF 未实施。未形成独立 Card 估计器。归档:`reports/card_axis_M06_cross_domain_methods_v1.md`。
+- 历史方法审计:只读复核 CA/P/M/M1/Skeleton 证据,区分实现错误、原论文不一致、对象不成立、局部价值与证据不足;不能统一归为“实现不好”。归档:`reports/card_axis_historical_method_audit_v1.md`。
+- DMA-01:OBB 依赖 ID4/ID5 两侧共同延展,两侧方向冲突是主要失败信号;Skeleton-mid 是局部纠错而非独立方向源,两者误差相关约 0.49、轴差中位 1.34°。归档:`reports/card_axis_dual_geometry_mechanism_audit_v1.md`,复盘脚本:`scripts/analyze_dual_geometry_mechanisms.py`。
+- M-Bridge:中孕 ID9 是位于两心室之间、沿单侧心室长轴延展的间隔条带;空间位置最稳定,形状可作弱先验,方向只能作次级假设,不能证明“ID9 方向 = Card 轴”。归档:`reports/card_axis_mid_to_early_anatomical_prior_v1.md`。
+- CSAP-A M0:条件方向先验未超过简单两侧长轴平均(A 6.58° vs 4.35°,B 4.89° vs 2.85°;配对差 +2.23°/+2.03°,95% CI 均不含 0),已按预设标准停止,不进入早孕迁移。归档:`reports/card_axis_csap_m0_predictability_v1.md`。
+- BFA-0:早孕相向片段覆盖中位约 7%、最大连续片段中位 2 px;BFA 2.82° vs OBB 2.99° vs Skeleton-mid 2.67°,前瞻未改善,已按预设标准停止。归档:`reports/card_axis_bfa0_boundary_facing_feasibility_v1.md`。
+- 汇总索引:`reports/experiment_archive_index_v1.md`。当前阶段为历史实验归档,等待整体研究路线重构;病例级产物全部保留在 `local/`,不入 Git。
 
 ## 7. 结果解释规则
 
