@@ -2,7 +2,7 @@
 
 **文档版本：** v1.0  
 **整理日期：** 2026-11-23  
-**状态：** E0 早孕期五折训练已完成；中孕期全量预训练已完成；早孕期微调尚未开始（2026-11-28 更新：早孕/中孕标签语义已确认）
+**状态：** E0/E1/E2/E3/HET-PSM/M1/M1.1/JT Fold 0 已归档；Card Axis 几何路线已关闭；S1 仅完成 R0-0/R0-2/R0-1；Phase 13–15 已归档（2026-12-04 更新，未启动新训练）
 
 ## 1. 当前研究假设
 
@@ -178,7 +178,7 @@ Multicenter 442例：外部测试； - Prospective 411例：前瞻测试。
 ### M1.1｜Spatial-preserving 双轴辅助监督
 
 - Experiment ID：M1.1
-- 状态：prepared（smoke test 通过；**正式五折训练未启动，等待批准**）
+- 状态:archived(五折 × 300 epoch 完成,正式评价与辅助头分析完成)【2026-12-02 更正:此前本日志误记为 prepared,实际五折训练与评价均已完成,以 `experiments/M1_1_spatial_dual_axis/report.md` 为准】
 - 研究问题：把辅助头 `AdaptiveAvgPool2d(1)` 换成 `AdaptiveAvgPool2d((4,4))`，其余完全不变，能否修复 M1 的辅助头常数化失效？
 - 唯一改动：辅助头池化 `1×1 → 4×4`；Flatten 后 FC 输入 `32 → 512`；辅助参数每头 `66 → 1026`
 - 保持不变：双轴任务与标签、loss 类型/权重/归一化、主分割网络与分割头、数据、Fold、Plans、300 epoch、随机种子与初始化方式
@@ -187,7 +187,9 @@ Multicenter 442例：外部测试； - Prospective 411例：前瞻测试。
 - 代码：`experiments/M1_1_spatial_dual_axis/`
 - 产物目录：`local/m1_1_spatial_dual_axis/`（`run_m1_1_5fold.sh`、`smoke_m1_1.py`、`smoke/smoke_report.json`）
 - GPU：物理 GPU 3（smoke 时该卡有他人约 13 GB 进程，剩余显存充足，未抢占）
-- 下一步：用户批准后启动五折正式训练
+- 结果(五折):内部 OOF 621 例 M1.1 Full MAE 3.700 / Card 3.155 / Ref 2.603 / Dice 0.9329;与 E0/E2/E3/M1 的 Full Angle 配对 Bootstrap 95% CI **全部跨 0**(内部对 E0 +0.061 [−0.106,+0.248];外部对 E0 −0.021 [−0.164,+0.153])。**辅助头本身**单独预测 Card 角 MAE 约 4.40°(内部)/4.25°(外部),r≈0.97–0.99,证明 4×4 池化确实修复了 M1 的常数化失效;但辅助头比 mask 几何更差(Card +1.24°、Ref +1.63°、Full +1.90°),且不参与推理,故临床终点无改善。
+- 结论:辅助头"能学到方向"但"不改善 Full Angle";mask 几何仍是更好的估计器。仅探索性观察到 Po 尾部辅助头 P95(15.1°)优于 mask(26.7°),n 小未验证。
+- 归档:`experiments/M1_1_spatial_dual_axis/report.md`;原始产物保留在 `local/m1_1_spatial_dual_axis/`,未修改
 
 ### JT-C / JT-J / JT-J-Balanced｜跨孕期联合训练（共享 Encoder）
 
@@ -207,6 +209,70 @@ Multicenter 442例：外部测试； - Prospective 411例：前瞻测试。
 - 机制诊断:组间差异由一个 ID1(胸椎)分割失败病例主导(该例 ID1 Dice 0.000→参考轴旋转约 90°;反事实重建误差 13.1° vs 观测 88.2°;排除后三组差距 ≤ 0.17°)。梯度探针:encoder 上 early/mid 梯度平均余弦 ≈ −0.016,Mid 范数约 2.7×(深层 3–5.6×)
 - 结论:**Fold 0 上联合训练未带来临床测量收益;0.37 降权未改变早孕任务结果。仅单折,不是五折或泛化结论。**
 - 归档:`experiments/JT/`(report.md、config.json、metrics/、checkpoints_sha256/、代码与脚本、tests/);原始产物保留在 `local/phase0/jt_formal/` 与 `local/phase0/jt_eval_best/`,未修改
+
+### CA-3|Card Axis 几何研究阶段性综合(Synthesis)
+
+- 状态:archived(纯离线整理,未训练、未推理、未重跑实验)
+- 内容:汇总 CA-1/CA-2/P0/P1/P2,给出三条独立证据——换几何估计器无效;换完美分割也接近无效;区域间空间关系不携带可用方向信息——得出结论:**约 3° 的 Card 残余误差主要来自几何定义层面,而非分割质量。**
+- 归档:`reports/card_axis_geometric_research_synthesis_v1.md`
+
+### CA-4|整体心脏形态方向(Whole-Heart Morphology,GT Mask)
+
+- 状态:archived(纯离线,GT Mask 125 例)
+- 结果:Union OBB 3.377°(不显著);Union Contour PCA 28.480°、Union PCA 45.234°、Union DT-weighted PCA 55.265°(全部显著更差)。**四个候选全部未达 CA-3 设定的成功条件(<2.0° 且 CI 上界 <3.0°),按终止规则不再扩展整体形态方法。**
+- 归档:`reports/card_axis_whole_heart_morphology_v1.md`
+
+### P0/P1/P2|区域间空间结构(共享边界、GVD、GT–Pred 一致性)
+
+- 状态:archived(纯离线,GT/Pred Mask,Fold 0 125 例)
+- P0:ID4/ID5 共享边界在 GT 仅 **2/125(1.6%)** 存在,特征不存在,路线终止。
+- P1:距离等距轨迹(GVD)125/125 可提取且 GT–Pred 高度一致,但方向与 OBB 无差异(+0.245°,CI 跨 0),全局法线 82°,不可用。
+- P2:GVD 的 GT–Pred 一致性指标与 Card 误差几乎无关(最佳 AUC 0.625),不可作质量代理。
+- 归档:`card_axis_shared_boundary_feasibility_v1.md`、`card_axis_gvd_feasibility_v1.md`、`card_axis_gvd_consistency_vs_error_v1.md`
+
+### M01–M05|Card Axis 几何后处理研究系列
+
+- 状态:archived(全部纯 CPU 离线,无训练、无推理;除 M02-V 为 496 例独立验证外,其余为 Fold 0 125 例;OBB 冻结基线 3.016°)
+- M01 Radon:投影方差 16.177°、投影峰值 22.061°,显著更差;逐区域 Radon 3.027°≈OBB。**联合投影不恢复医生 Card 轴。**
+- M02 Broken-shape Fourier c2:4.445°(相对 OBB +1.429°,显著更差);M02-V 在 496 例独立验证上复现"更差"。
+- M03 Component-resolved Fourier:机制结论——联合 c2 是"两个近反平行大项相减后的残差",无可用可靠性判据。
+- M04 多组件边界方向(Rosin–Žunić,`w=P`):3.458°,与 OBB 双角相关 0.982,**无独立信息**。
+- M05 高阶弦投影 N=2:3.683°,与 N=1 双角相关 0.9994,`G4` 近似 `G2` 的单调变换。
+- 归档:`card_axis_radon_transform_v1.md`、`card_axis_broken_shape_fourier_v1.md`(+`_validation_v1.md`)、`card_axis_component_resolved_fourier_v1.md`、`card_axis_multicomponent_boundary_orientation_v1.md`、`card_axis_higher_order_chord_projection_v1.md`
+- 统一结论:**所有"换几何估计器/换投影/换频域表示"的变体都撞在同一约 3° 的地板上,因为它们都在估计"可见团块的形态方向"。该路线正式关闭。**
+
+### S1|潜在室间隔方向推断(Septum-aware Latent Anatomical Direction Inference)
+
+- 状态:**planned / not trained。** 已完成文献综述、研究方案、R0-0、R0-2 与 R0-1;R0-3/R1 未启动。**未训练、未推理。**
+- 科学问题:当早孕室间隔难以直接识别时,能否从左右心脏区域的可见形态与空间关系,恢复医生所定义的、具室间隔解剖意义的方向?
+- 与 M1/M1.1 的关系:M1.1 已证明"角度可学(辅助头 4.4°)但旁支不改善 Full Angle"。S1 要求输出**具备空间结构**且**可被几何后处理消费**,不是再挂一个全局向量辅助头。
+- 前置实验(R0,纯 CPU):R0-2 中孕 ID9 室间隔几何稳定性(审计后调整为优先);R0-1 GT Mask 上"潜在间隔带"几何可辨识性;R0-3 数据可行性审计。
+- 监督缺口(2026-12-03 R0-0 审计更正):中孕 ID9 并非"从未监督"——E1-pre(10 类之一)与 JT-J(raw 9→训练类 8,恰为纯室间隔)都做过独立分割监督;真实缺口是 ID9 **从未作为几何/方向量使用**。见 `reports/card_axis_id9_supervision_provenance_v1.md`。
+- **R0-2 结果(2026-12-03,纯 CPU):** 890 例中孕 ID9 几何稳定性审计完成。95.4% 病例在 PCA/OBB/骨架-TLS 三种估计下两两差 ≤5°;边界 ±1–2px 扰动下 PCA 最稳(最大 2.02°),OBB 最不稳(最大 13.05°);22% 病例有末端折钩、中段本身几乎不弯(中段局部 P90 中位 5.4°)。**结论:ID9 适合作为"位置先验 + 条带宽度先验"来源,不适合作为单一无歧义方向目标。** 见 `reports/card_axis_id9_geometry_stability_v1.md`。
+- **R0-1 结果(2026-12-03,纯 CPU):** ID6 有限宽度走廊审计完成。B_r = ID6 ∧ D4≤r ∧ D5≤r 在 r=9.39/18.78/28.17 时位于两心之间的比例中位为 76.7%/55.0%/41.4%——半径增大后区域沿两心外侧轮廓环绕。三档半径 × 4 候选（PCA/OBB/骨架/骨架中段）**无一同时满足四条预注册判据**；唯一统计显著的 r=18.78 骨架中段（2.24°，ΔMAE −0.66° [−1.19,−0.09]）与 OBB 轴向差中位仅 1.09°，非独立信息。**mask-only 潜在间隔带路线终止。** 见 `reports/card_axis_latent_corridor_feasibility_v1.md`。
+- **R0-1 独立验证(2026-12-03):** 冻结候选在 Fold 0 可精确重放(2.243°),但独立队列表现不一致:回顾性 Fold 1–4 Skeleton-mid 2.317° vs OBB 2.795°(Δ −0.478° [−0.704,−0.271]),多中心 3.010° vs 3.370°(Δ −0.360° [−0.584,−0.143]),前瞻性 2.864° vs 2.818°(Δ +0.046° [−0.275,+0.448])。同源性与队列异质性进一步支持终止 mask-only 路线。见 `reports/card_axis_latent_corridor_validation_v1.md`。
+- 终止条件:若 R0-1 最优候选 Card MAE ≥3.0° 或与 OBB 轴向差中位 <2°,则 H1 证伪,整条路线终止。
+
+### Phase 13｜Card Axis / Reference Axis 与 Full Angle 评价体系重构
+
+- 状态:archived(结果审计与统计整理;未训练、未推理、未重算几何、未改 GT/Fold/Manifest/checkpoint)
+- 研究问题:统一并核对 Card Axis、Reference Axis 与 Full Angle 的评价对象、样本分母、聚合口径与医生对照,解释历史数值差异。
+- 结果:E0 内部 621 例为严格 OOF;OOF/external Full Angle MAE 3.639°/3.739°;Val/External Card 3.088°/2.906°、Reference 2.575°/2.701°,均与既有冻结汇总一致。医生缓存仅含 Full Angle,未做 Card/Reference 语义分配,故医生单轴误差记为不可计算。
+- 结论:三类指标不得混排;Train 行保持 NA;医生个体平均与组共识分表报告;Po 小样本仅作描述。归档:`reports/card_axis_reference_full_angle_evaluation_rebuild_v1.md`;病例级产物留在 `local/phase13/`,不入 Git。
+
+### Phase 14｜Skeleton-mid Full Angle 改善及阳性病例失败分析
+
+- 状态:archived(只读冻结缓存;未训练、未推理、未调参、未修改历史结果)
+- 研究问题:在冻结 Reference Axis 与同一 Full Angle 公式下,Skeleton-mid Card 是否优于 OBB Card,以及 Po 失败与分割、几何、医生分歧的关系。
+- 结果:全体 1474 例 Full Angle MAE 3.70°→3.14°,配对 ΔMAE −0.56° [−0.70,−0.42];Ne 1405 例 −0.54° [−0.66,−0.43];Po 69 例 7.17°→6.28°,Δ −0.89° [−2.42,+1.08] 不显著。外部 Po 19 例均值差 −0.31° [−4.63,+5.93]。两种 AI 方法优于普通医生个体平均,但未优于九医生组共识(4.75°)。
+- 结论:Skeleton-mid 为冻结缓存上的诊断性对照,不是已批准的正式 Card 方法;前瞻 Po 受单例骨架异常影响,不能外推为稳定疗效。归档:`reports/card_axis_full_angle_positive_failure_analysis_v1.md`;病例级表与匿名图留在 `local/phase14/`,不入 Git。
+
+### Phase 15｜Skeleton-mid 失败病例归因
+
+- 状态:archived(只复用冻结缓存;未训练、未推理、未调参、未修改历史结果)
+- 研究问题:定位前瞻 Po Skeleton-mid 恶化的病例级机制,并比较 AI 与高年资医生个体平均/组共识的差距。
+- 结果:前瞻 Po 11 例中单例配对差 +49.12°,单独贡献 +4.47° MAE(占总体配对差 145%);移除后其余 10 例配对差 −1.53°。该例 Pred 走廊骨架 1→2 个连通分量、分叉 2→6,Pred ID4 亦出现 2 个分量;Skeleton-mid 与 GT 相差 57.83°,而 OBB 仅差 4.51°。Ne 的改善为分布性:全体 Ne −0.54°,外部 Ne −0.52°。
+- 结论:失败主轴是 Card 骨架拓扑/中段提取异常与分割碎片,而非总体 Dice;Skeleton-mid 不应无条件替换 OBB。归档:`reports/card_axis_skeleton_mid_failure_case_audit_v1.md`;病例级表与匿名图留在 `local/phase15/`,不入 Git。
 
 ## 7. 结果解释规则
 
