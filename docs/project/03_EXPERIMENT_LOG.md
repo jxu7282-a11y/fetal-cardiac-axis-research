@@ -286,6 +286,42 @@ Multicenter 442例：外部测试； - Prospective 411例：前瞻测试。
 - BFA-0:早孕相向片段覆盖中位约 7%、最大连续片段中位 2 px;BFA 2.82° vs OBB 2.99° vs Skeleton-mid 2.67°,前瞻未改善,已按预设标准停止。归档:`reports/card_axis_bfa0_boundary_facing_feasibility_v1.md`。
 - 汇总索引:`reports/experiment_archive_index_v1.md`。当前阶段为历史实验归档,等待整体研究路线重构;病例级产物全部保留在 `local/`,不入 Git。
 
+### 2026-12-05｜Phase C1 原始超声图像信息可行性（归档摘要）
+
+- 状态:archived(纯 CPU、只读;未训练、未推理、未调参、未修改 GT/Fold/Manifest/checkpoint 或历史报告)
+- 研究问题:分割原图中的灰度局部方向(多尺度结构张量)能否直接估计 Card Axis,或修正 OBB / Skeleton-mid,并改善 Full Angle?
+- 数据:回顾性 621 例(OOF;Ne 571/Po 50);冻结 Reference 为 ID6→ID1 质心连线;E0 Pred Mask 与图像逐例尺寸一致;未使用 axis JPG/TAR/GT 端点构造 ROI。
+- 结果:图像直接估计最佳 ROI 的 Card MAE 21.27°、Full MAE 14.98°,显著差于 OBB(Card 3.088°、Full 3.639°)与 Skeleton-mid(Card 2.628°、Full 3.015°)。C2 图像修正 OBB 后 Full MAE 3.873°,相对 OBB +0.234° [+0.143,+0.322];C3 图像修正 Skeleton-mid 后 Full MAE 3.176°,相对 Skeleton +0.161° [+0.085,+0.237]。Fold 0 与 Fold 1–4 方向一致;图像修正一旦触发即平均变差。
+- 结论:停止“灰度结构张量作为 Card 独立方向源或 OBB/Skeleton 几何修正器”路线;不进入 C2 模型开发。Skeleton-mid 在本回顾性 OOF 口径下优于 OBB,但仍仅为诊断性对照。归档:`reports/card_axis_image_information_feasibility_v1.md`;脚本:`scripts/35_image_information_feasibility.py`;病例级产物留在 `local/phase_c1_image_information_feasibility/`,不入 Git。
+
+### 2026-12-05｜Card S2-1 病例级自适应走廊半径（归档摘要）
+
+- 状态：archived（纯 CPU、只读；未训练、未推理、未调参；未修改 GT/Fold/Manifest/checkpoint 或历史报告）
+- 研究问题：将 Skeleton-mid 的固定走廊半径 18.78 px 改为病例级 `r_i = 2·g_i`（`g_i` 为 E0 Pred Mask 上 ID4 与 ID5 前景像素的最近欧氏距离），能否稳定改善 Full Angle？
+- 历史定义：18.78 px 来自 Phase 10 的 2× 中位 ID4–ID5 最近像素间距；`g_i` 的精确定义可恢复，但病例级历史值未持久化，本轮在 Pred Mask 上按同一定义重算。固定半径重算与冻结 Skeleton-mid 逐例一致（最大差 3.6×10⁻¹⁵°）。
+- 结果：611 个三方法均有输出的同病例配对样本上，OBB Full MAE 3.463°、固定 Skeleton-mid 2.817°、自适应 2.834°。自适应相对固定：Full +0.017° [−0.046,+0.083]、Card +0.090° [+0.025,+0.157]；五个 Fold 差值方向不一致。有效输出为 611/621（98.39%）；10 个无输出病例均为 `g_i=1 px`、`r_i=2 px` 的极小走廊。
+- 结论：自适应半径未稳定改善固定 Skeleton-mid，记录阴性结果并停止 2.0 以外的比例搜索；自适应仍优于 OBB（Full −0.629° [−0.811,−0.449]），保留 OBB 与固定 Skeleton-mid 两个基线。归档：`reports/card_axis_adaptive_radius_v1.md`；脚本：`scripts/36_card_axis_adaptive_radius.py`；病例级产物留在 `local/card_axis_adaptive_radius/`，不入 Git。
+
+### 2026-12-05｜Card S2-2 多尺度骨架路径持久性（归档摘要）
+
+- 状态：archived（纯 CPU、只读；未训练、未推理、未调参；未修改 GT/Fold/Manifest/checkpoint 或历史报告）
+- 研究问题：六个预先固定尺度（4.695/9.39/14.085/18.78/23.475/28.17 px）下持续存在的 Skeleton-mid 路径，能否比固定 18.78 px 更准确？相邻尺度中段路径采用 2 px 容差、双向覆盖均 ≥50% 判定匹配，并要求轨迹包含 18.78 px、至少持续 3 个尺度。
+- 结果：617 个共同有效病例上，OBB Full MAE 3.567°、固定 Skeleton-mid 2.925°、多尺度 2.850°。多尺度相对固定：Full −0.075° [−0.122,−0.031]、Card −0.045° [−0.091,−0.002]；337 例改善、280 例变差，移除绝对变化最大的 10 例后仍为 −0.060°。五个 Fold 点估计均为改善，但仅 Fold 0 单独显著。
+- 覆盖：固定 Skeleton 621/621，多尺度 617/621（99.36%）；4 个无输出病例（Ne 1/Po 3）的固定 Full 误差平均 16.94°、中位 16.38°。路径匹配在 9.39 px 以上稳定（95.8%–99.4%），4.695–9.39 px 仅 44.5%，4.695 px 单尺度可输出率 29.31%。
+- 结论：虽然可输出病例的 MAE、P95 与严重失败率均有小幅改善，但覆盖率低于固定 Skeleton-mid，按预设标准**终止多尺度持久性路线**，不作为外部验证候选；不影响 S2-3 曲率约束路径研究。归档：`reports/card_axis_multiscale_persistence_v1.md`；脚本：`scripts/37_card_axis_multiscale_persistence.py`；病例级产物留在 `local/card_axis_multiscale_persistence/`，不入 Git。
+
+### 2026-12-05｜Card OLG-0 Orientation-Lifted Geodesic 可行性审计（归档摘要）
+
+- 状态：archived（**DONE**，20 例 CPU 可行性审计完成；未训练、未推理、未使用 GPU；未使用医生角度、GT Mask、GT 端点或原始超声；未修改 GT/Fold/Manifest/checkpoint 或历史报告）
+- 研究问题：忠实实现联合二维位置、局部管状尺度与 180° 周期局部方向的四维 Eikonal / Fast Marching，并检验 Pred Mask 能否产生可辨别、可实际利用的方向—尺度响应。
+- 数据与输入：Retrospective 621 例 E0 五折 OOF 中按 UID 排序确定性选取 20 例，每折 2 Ne、2 Po；唯一空间输入为 E0 Pred Mask，冻结走廊为 `(mask == 6) & (D4 <= 18.78) & (D5 <= 18.78)`；Binary 与 SDF 两个标量场分开运行。
+- 工程结果：自动端点成功 **19/20**，失败 1 例（Fold 1 Po，`no_exact_corridor_line_intersection`），未人工补救。19 个可运行病例上 Binary 与 SDF 均得到有效路径；单例 FMM 中位 **0.98 s**、整例中位 **1.11 s**、峰值内存 **273 MB**。
+- 机制结果：19 条 Binary 路径的局部尺度变化次数中位 **0**、局部方向变化次数中位 **0**；4D 提升未表现出预期的尺度/方向自适应，当前实现实际退化为固定尺度、固定方向切片上的二维走廊路径。OLG 中段 TLS 与固定 Skeleton-mid 的轴差中位 **0.40°**（16/19 <5°），与 OBB 为 **1.40°**；路径两心间比例中位 **63.4%**，但 6/19 低于 50%，外轮廓环绕问题仍在。
+- 自检与披露：合成方向、常数速度与 θ=180° 周期自检通过；4D 常数速度对角距离约 **11.4%** 一阶离散误差已在报告中明确披露，绝对到达时间不解释为物理距离。
+- 科学结论：OLG-0 **未计算 Card MAE 或 Full Angle MAE**，因此不能声称 OLG 改善或恶化了 Card Axis 性能；当前实现未证明预期的四维动态优化机制，外轮廓环绕未解决，**不建议直接进入 621 例正式实验**。这仅归档当前实现与可行性结果，**不宣称整个 Orientation-Lifted Geodesic 方法在 Card Axis 上无效**；“未形成独立方向源”不是终止该方法的充分理由，项目主终点仍是严格配对下的 Card Axis MAE。
+- 状态边界：OLG-0 为 DONE；当前实现不进入正式 621 例评价；OLG-1 暂不启动；OLG-2 不启动。未来若重新研究，必须先提出可验证的性能改善假设，不能直接扩大当前实现的数据量。
+- 归档：`reports/card_axis_orientation_lifted_geodesic_feasibility_v1.md`；脚本：`scripts/38_card_axis_orientation_lifted_geodesic.py`、`scripts/38_olg_fmm4d.cpp`；病例级表、自检、配置及 19 张匿名面板图留在 `local/card_axis_orientation_lifted_geodesic_feasibility/`，不入 Git。失败病例 `case_07` 因端点提取失败没有面板图，与 19/20 端点成功一致。
+
 ## 7. 结果解释规则
 
 - Dice提升、Full Angle MAE不变：不能宣称临床测量改善。
