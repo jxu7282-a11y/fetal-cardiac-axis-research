@@ -52,13 +52,29 @@
 | D-046 | R0-2 审计结论：中孕 ID9 在 890 例中具备主体条带的单一方向（95.4% 病例三估计器两两差 ≤5°），但 22% 有末端折钩、OBB 对 2px 腐蚀不稳健（最大 13.05°），因此 ID9 可作为**位置与条带宽度先验**的来源，不可作为无歧义方向真值。R0-1 据此修改：迁移“位置先验 + 条带宽度 + 中段主导方向”三项分别检验，并增加几何定义敏感性门槛（三定义方向差 P95 >5° 即不可用） | 已确认 | 依据 `reports/card_axis_id9_geometry_stability_v1.md`；不改 GT/权重/历史报告 |
 | D-047 | R0-1 结论：mask-only 潜在间隔带路线**不成立**。B_r = ID6 ∧ D4≤r ∧ D5≤r 在 r 增大后沿两心外侧轮廓环绕（r=9.39/18.78/28.17 中，位于两心之间的像素比例中位为 76.7%/55.0%/41.4%）；三档半径 × 四候选**无一同时满足四条预注册判据**。唯一统计显著的 r=18.78 中段骨架（MAE 2.24°，ΔMAE −0.66° [−1.19, −0.09]）与 OBB 轴向差中位仅 1.09°，属 OBB 近似改写；改善的 30% 由 5 例驱动且事前不可识别。**终止该路线，不通过调半径/裁剪比例挽救。** | 已确认 | 依据 `reports/card_axis_latent_corridor_feasibility_v1.md`；不改 GT/权重/历史报告/Fold |
 
-## 决策使用规则
+## 原始图像信息可行性决策（2026-12-05）
 
-1.  已确认决策不得在专题对话中被静默推翻。
-2.  如果新证据显示某项决策需要修改，先提出证据和影响，再由用户确认。
-3.  修改后增加新决策ID或更新状态，保留原记录。
-4.  文献中的方法建议不等于用户已作出的项目决策。
-5.  实验结果不等于临床结论；必须结合预先定义的评价指标解释。
+| ID | 决策 | 状态 | 备注 |
+|---|---|---|---|
+| D-048 | Phase C1 结论：**终止“灰度结构张量作为 Card 独立方向源或 OBB/Skeleton 几何修正器”路线**。回顾性 621 例中，图像直接估计最佳 ROI 的 Full MAE 14.98°，远差于 OBB 3.639°；C2 修正 OBB 后 +0.234° [+0.143,+0.322]，C3 修正 Skeleton 后 +0.161° [+0.085,+0.237]。不进入 C2 模型开发。 | 已确认 | 依据 `reports/card_axis_image_information_feasibility_v1.md`；预注册规则见 `local/phase_c1_image_information_feasibility/preregistration.md`。不改历史数值；Skeleton 仍为诊断性对照，不替换正式 OBB |
+
+## 自适应骨架半径决策（2026-12-05）
+
+| ID | 决策 | 状态 | 备注 |
+|---|---|---|---|
+| D-049 | Card S2-1 结论：**病例级自适应半径 `r_i=2·g_i` 不替代固定 18.78 px Skeleton-mid，终止半径比例搜索**。611 例共同有效样本中，自适应相对固定 Full MAE +0.017° [−0.046,+0.083]（不显著），Card MAE +0.090° [+0.025,+0.157]（显著变差），五个 Fold 方向不一致；有效输出 611/621，10 例因 `g_i=1 px` 的极小走廊无输出。自适应仍相对 OBB 保留 Full 优势（−0.629°），故保留 OBB 与固定 Skeleton-mid 作为两个独立基线。 | 已确认 | 依据 `reports/card_axis_adaptive_radius_v1.md`；仅测试比例 2.0，未据医生误差调参。不取消后续多尺度骨架/曲率路径研究，但不得复用本轮结果挑参数 |
+
+## 多尺度骨架持久性决策（2026-12-05）
+
+| ID | 决策 | 状态 | 备注 |
+|---|---|---|---|
+| D-050 | Card S2-2 结论：**终止多尺度 Skeleton 路径持久性路线**。六尺度（4.695/9.39/14.085/18.78/23.475/28.17 px）在 617 例共同有效样本上相对固定 18.78 px：Full −0.075° [−0.122,−0.031]、Card −0.045° [−0.091,−0.002]，P95 7.530° vs 7.949°，严重失败率持平；但覆盖率 617/621 低于固定 621/621，4 个无输出病例固定 Full 误差平均 16.94°。覆盖率是预设硬条件，故不保留该方法，不作为外部验证候选。 | 已确认 | 依据 `reports/card_axis_multiscale_persistence_v1.md`；六尺度、2 px 容差、双向 ≥50%、≥3 尺度均在评价前固定。不影响 S2-3 曲率约束路径研究 |
+
+## Orientation-Lifted Geodesic 可行性决策（2026-12-05）
+
+| ID | 决策 | 状态 | 备注 |
+|---|---|---|---|
+| D-051 | Card OLG-0 归档：20 例确定性可行性审计 **DONE**。自动端点 19/20（1 例 Fold 1 Po 失败），Binary/SDF 在 19 个可运行病例上均得到有效路径；FMM 中位 0.98 s、整例 1.11 s、峰值内存 273 MB；局部尺度与方向变化次数中位均为 0，OLG 中段 TLS 与 Skeleton-mid / OBB 轴差中位 0.40° / 1.40°，两心间比例中位 63.4%（6/19 <50%），外轮廓环绕仍在。OLG-0 未计算 Card MAE 或 Full Angle MAE，不能据本轮声称性能改善或恶化；当前实现未证明预期的四维动态优化机制，**不进入正式 621 例评价**。OLG-1、OLG-2 暂不启动。此决定仅针对当前实现，不判定整个 OLG 方法在 Card Axis 上无效；未来重新研究须先提出可验证的 Card MAE 改善假设，不能直接扩大当前实现的数据量。 | 已确认 / archived | 依据 `reports/card_axis_orientation_lifted_geodesic_feasibility_v1.md`；脚本为 `scripts/38_card_axis_orientation_lifted_geodesic.py`、`scripts/38_olg_fmm4d.cpp`；`local/card_axis_orientation_lifted_geodesic_feasibility/` 不入 Git。未修改 GT/Fold/Manifest/checkpoint 或历史报告；“未形成独立方向源”不得作为终止方法的充分理由 |
 
 ## HET-PSM 相关决策（2026-11-28）
 
@@ -72,3 +88,27 @@
 | D-035 | 早孕 Dataset501 标签语义（0背景/1胸椎/2左侧肋骨/3右侧肋骨/4左侧心脏/5右侧心脏/6胸腔）与中孕 Dataset503 标签语义（0背景/1左心房/2左心室/3右心房/4右心室/5胸椎/6胸腔/7心内缘/8未知区域（与心轴角测算无关）/9室间隔）已由用户确认 | 已确认 | 登记于 `06_LABEL_SEMANTICS.md`；同号 ID 不代表同义 |
 | D-036 | 中孕 ID8 固定表述为“未知区域”，与心轴角测算无关，不赋予解剖名称 | 已确认 | 不得推测其边界或器官归属 |
 | D-037 | 标签语义确认仅为文档补充，不重新映射 Label ID、不改 dataset.json/像素值/checkpoint/历史指标 | 已确认 | 保留历史实验实际使用的原始 ID |
+
+## R1 选择性类别监督与 ID6 定位审计决策（2026-12-06）
+
+| ID | 决策 | 状态 | 备注 |
+|---|---|---|---|
+| D-052 | R1-B、R1-C 正式登记 **DONE**；类别监督范围研究结论为 **STOP**，不再对 B/C 标签范围、权重或监督组合调参。九个主要 Reference 比较（B−A、C−B、C−A × Retrospective/Multicenter/Prospective）95% CI 全部跨 0，Holm 校正后均不显著；Retrospective MAE A/B/C = 2.4038/2.5066/2.5785°，Multicenter = 3.3115/3.2365/3.2526°，Prospective = 2.5040/2.5319/2.5313°。C 的次要 Full Angle 信号与 1 例内部 ID1 缺失修复不足以改变主要终点结论。 | 已确认 / DONE / STOP | 依据 `reports/r1_selective_supervision_report_v1.md`；保留全部代码、checkpoint 与病例级评价结果，不覆盖历史资产。 |
+| D-053 | B/C 中孕胸腔监督均把原始 **ID6 与 ID8 合并**。该合并是本轮操作性实验定义，**不是** ID8 属于胸腔的解剖学证据；任何“胸腔上下文”结论只能表述为 ID6+ID8 联合监督，不得回写或重新定义正式 ID6 GT。 | 已确认 | 与 D-035/D-036 一致；不修改 Dataset503/504/505 原始 Mask、dataset.json 或历史指标。 |
+| D-054 | 下一研究方向登记为 **ID6 胸腔定位机制**，而不是继续类别监督。R1 审计显示：ID6 平均 Dice/IoU 高、无完全缺失；主要严重失败集中在 Multicenter 的 4–5 例 ID6 最大连通域错误切换/区域合并（面积约 GT 2.0–2.6×，质心偏移 450–700 px）；剔除这些病例后 Multicenter Ref MAE 由 3.24–3.31° 降至 2.75–2.78°，接近 GT 几何地板 2.774°。Retrospective 为罕见的“最大连通域正确但质心漂移/膨胀”，Prospective 无严重 ID6 拓扑失败。机制存在队列差异，不能合并成单一错误率。 | 已确认 | 依据 `reports/early_thorax_ID6_localization_audit_v1.md`；只读 R1 病例级结果与已有 Mask。 |
+| D-055 | 下一轮最小实验只研究一个主要变量：**ID6 最大连通域合理性门控（G1）**。规则只用 Retrospective 621 例固定；Multicenter 442、Prospective 411 仅作独立验证，不参与阈值/规则选择。若 G1 满足预设停止条件（内部改善 <0.05° 或不显著、外部纠正 ≤1 例、引入新失败抵消收益），再单独测试 ID1 空间锚定（G2）；不得把 G1/G2、网络、Loss、增强、后处理同时修改。E2 的 EXT-W01…W05 与 R1 共享 flip 病例只支持“同机制”，病例级身份仍未确认，不作为既定事实。 | 已确认 | 依据 `reports/early_thorax_ID6_localization_audit_v1.md` §8；未启动算法开发/训练；外部与前瞻不得用于调参。 |
+| D-056 | G1 判定 **无效，STOP**。按 D-055 预注册的 ID6 最大连通域面积门控在 A/B/C 三队列执行：触发 46/48/46 例，全部 `triggered_unrepairable`；成功替换 0 例，Reference MAE/MedAE/P95/Acc@5/7/Invalid 全部与 Raw 完全相同；Bootstrap G1−Raw 均为 0.0000°、CI [0,0]。已知 Multicenter 4–5 例严重 ID6 失败**均不触发**：其“面积 2.0–2.6× GT”指总 ID6 面积，而最大单连通域仅约 0.13–0.22 归一化面积，低于 Q99=0.366。G1 触发集合与 R1 ID6 最大连通域错误集合交集为 0。不得通过放宽 Q99、加形状/位置/ID1 判据挽救；下一步若继续，应研究 ID6 总预测场的碎片合并/空间合理性，或对 G2 单独预注册。 | 已确认 / DONE / STOP | 依据 `reports/early_thorax_ID6_G1_feasibility_v1.md`；脚本 `scripts/41_id6_g1_component_gate.py`；病例级结果 `local/id6_g1/`（不入 Git）。未修改 GT/Fold/Manifest/checkpoint/原始预测。 |
+| D-057 | ID6-F0 机制审计 **DONE**。4 个共享 Multicenter 严重病例的最大面积组件 GT 捕获率为 0.000，而另一组件捕获 0.86–0.97 GT ID6，通常为面积 rank 2；GT 胸腔只与 1–2 个预测组件相交。由此判定：这不是真正的胸腔碎片化，而是 **远端假阳性组件合并/抢占最大连通域**。总场面积膨胀主要来自远离胸腔的 GT 背景假阳性（96–99.6%，中位距离 283–512 px）。Retrospective 两例为最大组件正确但局部膨大/漂移，机制不同；Prospective 无严重场级拓扑。A/B/C 定性失败结构相同，B/C 未稳定消除场级假阳性累积。 | 已确认 / DONE | 依据 `reports/early_thorax_ID6_F0_field_audit_v1.md`；脚本 `scripts/42_id6_f0_field_audit.py`；结果 `local/id6_f0/`（不入 Git）。只读已有 Mask/GT，未训练、推理或修改输入。 |
+| D-057a | 组件级核对进一步确认 D-057：4 个共享病例在 A/B/C 下最大面积组件均为 **100% GT 背景**，与真正胸腔组件的包围盒 IoU=0，最近边界距离 90.7–206.3 px。A 的第五例 `241118500001` 为同一机制；B/C 中该例最大组件已变为正确胸腔（GT 捕获约 0.88、rank 1），但仍保留 6,558–6,812 个假阳性像素、总场 1.87–2.03× GT、质心偏移 266–290 px。因此该例支持“B/C 可改变组件排序，但不消除场级假阳性”的限定结论，不能把 B/C 说成修复了此机制。 | 已确认 | 明细 `local/id6_f0/severe_component_label_composition.csv`；未修改任何 Mask/GT。 |
+| D-058 | 下一阶段只允许一个优先研究方向：**场级假阳性/组件合并识别**。任何场级异常分数只用 Retrospective 621 例 OOF 开发，Multicenter/Prospective 只作独立验证；不得使用 GT 重叠（Lcap/Bcap/rank）作为推理特征或调参依据。先验证异常识别，再单独预注册场级修复实验；G1 不重启，G2（ID1 空间锚定）不是本轮首选、不得与场级修复同时修改。 | 待执行 / 预注册 | 否证条件：预注册操作点无法区分已知严重病例与 Retrospective 正常尾部、大量误报正常病例、依赖外部队列调参，或后续修复不改善 Reference P95/严重失败数或损害正常病例。 |
+| D-058a | F0 的 ID6-only 几何分离（共享严重病例：组件数 10–121、最大组件占比 0.477–0.597、面积比 1.97–2.59×、场离散度 1.86–2.63×；Multicenter 非严重 P95 分别为 2.35、1.000、1.069×、1.031×）仅支持“值得做预注册异常识别实验”，**不构成可部署规则**。不得把上述数值直接写成正式阈值，也不得把 Lcap/Bcap/rank 等 GT oracle 量当作推理特征。 | 已确认 / 证据边界 | 见 `reports/early_thorax_ID6_F0_field_audit_v1.md` §6；阈值与验证仍按 D-058 执行。 |
+| D-058b | ID6-F1 判定为**有筛查信号、暂不可部署，暂不进入 G2**。固定 7 特征与组合分数、Retrospective 五折交叉拟合、校准分数采用参考集内部 LOO、外部用全 621 固定 LOO-Q99：Retrospective ROC-AUC 0.993–0.998、报警率 0.81%–1.77%；Multicenter AUC 0.960–0.961、报警率 10.86%–11.99%、Precision 0.075–0.094、FP 44–49；Prospective 无冻结阳性标签。Multicenter A/B/C 命中 F0 已知严重病例 5/5，Retrospective C 漏检 1/2。不得用 Multicenter/Prospective 回调阈值；若继续，只能另行预注册队列校准/报警预算研究。 | 已确认 / DONE | 见 `reports/early_thorax_ID6_F1_anomaly_detection_v1.md`；脚本 `scripts/43_id6_f1_anomaly_detection.py`；结果 `local/id6_f1/`（不入 Git）；未训练、推理或修改输入。 |
+| D-059 | B1 λ-MST 研究**归档 DONE / TERMINATED**。B1-0 在 Fold 0 的 125 例 E0 Pred Mask 上完成几何验证：λ-MST 可用率 125/125、中段有效切线覆盖率 100%、R 中位 0.9913；λ-MST–TLS 无向差中位 0.835°、P95 1.957°、最大 3.538°。B1-1 三方向配对显示 λ-MST 与 TLS 高度一致（124/125 例差 ≤3°，无一例 >5°），未系统性改善 TLS 与 OBB 的几何关系；79/125 例 TLS 更接近 OBB，46/125 例 λ-MST 更接近；R 与 λ-MST–TLS 差 Spearman ρ=-0.392。据此**终止当前 λ-MST 全局方向聚合实现，不启动 B1-2 常规角度性能评价**。R 及局部方向离散程度仅保留为未来可靠性研究线索；未经独立验证，不得作为准确率、临床误差或病例拒绝指标。本决策不终止整个 Skeleton-mid 路线，后续仍可研究路径构造与解剖约束。 | 已确认 / DONE / TERMINATED | 依据 `reports/card_axis_lambda_mst_b1_feasibility_v1.md` 与 `reports/card_axis_lambda_mst_b1_geometry_comparison_v1.md`；脚本 `scripts/card_axis_lambda_mst_b1.py`、`scripts/card_axis_lambda_mst_b1_geometry_comparison.py`。仅 125 例 Fold 0 几何分析，未读取医生/GT 角度，未计算 Card MAE 或 Full Angle MAE，不能判断临床测量准确性。 |
+
+## 决策使用规则
+
+1.  已确认决策不得在专题对话中被静默推翻。
+2.  如果新证据显示某项决策需要修改，先提出证据和影响，再由用户确认。
+3.  修改后增加新决策ID或更新状态，保留原记录。
+4.  文献中的方法建议不等于用户已作出的项目决策。
+5.  实验结果不等于临床结论；必须结合预先定义的评价指标解释。
