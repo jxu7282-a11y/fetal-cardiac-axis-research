@@ -751,16 +751,31 @@ def make_figures(df: pd.DataFrame, r01, outdir: Path) -> None:
                     lw=2.2, label="mid 20-80%")
             mid = np.asarray([[full_points[i][1], full_points[i][0]] for i in mid_idx], float)
             cx, cy = mid.mean(0)
+            local = row.get("_mids", []) if hasattr(row, "get") else []
+            if len(local) >= 2:
+                step = int(max(1, len(local) // 12))
+                Llocal = 4.0
+                for k, (i, angle) in enumerate(local[::step]):
+                    th = math.radians(float(angle))
+                    y, x = full_points[int(i)]
+                    ax.plot([x - Llocal * math.cos(th), x + Llocal * math.cos(th)],
+                            [y - Llocal * math.sin(th), y + Llocal * math.sin(th)],
+                            color="lime", lw=0.8, alpha=0.75,
+                            label="lambda local tangents" if k == 0 else None)
             L = 18.0
-            for angle, color, text in ((row.tls_theta_deg, "cyan", "TLS"),
-                                       (row.lambda_theta_deg, "magenta", "lambda-MST")):
+            for angle, color, width, text in ((row.tls_theta_deg, "cyan", 2.0, "TLS"),
+                                              (row.lambda_theta_deg, "magenta", 3.0,
+                                               "lambda-MST aggregate")):
                 if math.isfinite(float(angle)):
                     th = math.radians(float(angle))
                     ax.plot([cx - L * math.cos(th), cx + L * math.cos(th)],
                             [cy - L * math.sin(th), cy + L * math.sin(th)],
-                            color=color, lw=2.0, label=text)
-        ax.set_title(f"anonymous case {int(row.case_serial):03d}: {label}; "
-                     f"R={row.lambda_R:.3f}; cover={row.mid_coverage:.2f}")
+                            color=color, lw=width, label=text)
+        ax.set_title(f"anonymous case {int(row.case_serial):03d} | {label}\n"
+                     f"R={row.lambda_R:.3f} | cover={row.mid_coverage:.2f} "
+                     f"({int(row.mid_valid_tangents)}/{int(row.mid_path_points)}) | "
+                     f"|lambda-TLS|={row.lambda_vs_tls_delta_deg:.3f} deg",
+                     fontsize=9)
         ax.legend(fontsize=7, loc="best")
         ax.axis("off")
         fig.tight_layout()
