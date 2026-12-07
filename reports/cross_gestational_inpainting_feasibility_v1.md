@@ -3,7 +3,12 @@
 **日期：** 2026-12-07
 **性质：** 纯只读可行性审计。未训练、未推理、未生成训练数据、未修改 GT / Mask / Manifest / Fold / 配置。
 **范围：** Cardio-Thoracic Block Inpainting（A）、Heart-only Inpainting（B）、Same-GA Inpainting（C 对照）。
-**唯一新增文件：** 本报告。
+**唯一新增文件：** 本报告；配套原型脚本
+`scripts/same_ga_cardiac_inpainting_prototype.py` 已归档，仅做 strict /
+conditional 合成诊断，不训练、不推理、不生成正式数据集。
+
+**实现边界：** 原型区分 strict 与 conditional 两种模式。只有 strict 模式
+声明 Reference 轴严格不变；conditional 仅作诊断，不得混报为 strict 成功。
 
 ---
 

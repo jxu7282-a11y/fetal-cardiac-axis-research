@@ -14,29 +14,34 @@ Design (fixed by this prototype):
 - Host = image environment, ID1/ID2/ID3/ID6 and the original heart position.
 - Allowed replacement ROI = host original heart bounding box expanded by a fixed
   margin of 8 px. This region is the only host area the donor may occupy.
-- Host ID1/ID2/ID3 are never touched. The host ID6 region is the allowed
-  environment; donor heart pixels placed over host ID6 become ID4/ID5, and all
-  ID6 pixels not occupied by donor heart remain byte-identical. Because the ID6
-  largest component and centroid are verified unchanged, the Reference axis is
-  exactly invariant.
+- Host ID1/ID2/ID3 are never touched. In strict mode, ID6 is also never
+  touched: the donor heart must fit entirely in host background or the original
+  heart footprint. This is the only mode that can claim exact Reference-axis
+  invariance. If strict mode has no admissible pair, the script makes a
+  separately labelled conditional diagnostic pass in which the donor heart may
+  occupy the host ID6 environment; that pass is never reported as a strict pass.
 - Transform = 2D rotation + isotropic scaling + translation. The rotation is the
   difference of the two fused-heart OBB long axes, wrapped to [-90, 90), so the
   donor's heart orientation matches the host's. Translation maps the donor fused
   heart OBB centre to the host fused heart OBB centre. No reflection, no elastic
   deformation.
-- Isotropic scale is chosen from a fixed candidate grid to minimise bbox size
-  mismatch, subject to retaining >= 99% of the transformed donor heart.
+- Isotropic scale is chosen from a fixed candidate grid, preferring the largest
+  admissible scale. All transformed donor pixels must land inside the mode's
+  permitted host region; no donor pixel may be clipped away.
 - Reject a pair if the transformed donor heart overlaps host ID1/ID2/ID3, leaves
   the allowed ROI, loses more than 1% of its area, or if it does not preserve
   both ID4 and ID5 as valid largest components.
-- The background fill is a local median estimate from an annulus around the host
-  heart ROI, with bounded noise and a distance-transform boundary blend.
+- The host heart is removed first, then filled from an annulus around the host
+  heart ROI, with bounded noise. The donor is composited afterwards, so no
+  residual host heart label can leak into the synthetic Card axis.
 
-Invariants checked before accepting a composite:
+Invariants checked before accepting a strict composite:
 - host ID1/ID2/ID3/ID6 are byte-identical to the source host mask;
 - composite mask contains only labels 0..6, no overlap;
 - composite reference axis equals host reference axis exactly (and is checked
   again after a deterministic round-trip through axes_from_mask()).
+Conditional diagnostics instead require ID1/ID2/ID3 to remain byte-identical
+and report the measured ID6/Reference drift explicitly.
 """
 
 from __future__ import annotations
@@ -105,7 +110,10 @@ class Attempt:
     donor_uid: str
     host_uid: str
     accepted: bool
+    mode: str
     reason: str
+    donor_pixels: int
+    placed_pixels: int
     scale: float
     rotation_deg: float
     keep_frac: float
@@ -114,7 +122,16 @@ class Attempt:
     card_dice: float
     card_delta_deg: float
     full_delta_deg: float
-    ref_delta_deg: float = 0.0
+    ref_delta_deg: float
+    id6_changed_pixels: int
+    host_card_axis: float
+    donor_card_axis: float
+    synthetic_card_axis: float
+    host_ref_axis: float
+    synthetic_ref_axis: float
+    host_full_angle: float
+    donor_full_angle: float
+    synthetic_full_angle: float
 
 
 def _seed_from(text: str, seed: int) -> int:
@@ -124,6 +141,13 @@ def _seed_from(text: str, seed: int) -> int:
 
 def _fused_heart(mask: np.ndarray) -> np.ndarray:
     return ((mask == 4) | (mask == 5)).astype(np.uint8)
+
+
+def _centroid(component: np.ndarray) -> tuple[float, float]:
+    ys, xs = np.nonzero(component)
+    if len(xs) == 0:
+        return (float("nan"), float("nan"))
+    return (float(xs.mean()), float(ys.mean()))
 
 
 def _bbox(binary: np.ndarray) -> tuple[int, int, int, int]:
@@ -228,17 +252,18 @@ def _local_fill(host_image: np.ndarray, host_mask: np.ndarray, roi: np.ndarray) 
     return base.astype(np.uint8), blend.astype(np.float32), local_median
 
 
-def _compose(donor: Case, host: Case, M: np.ndarray, roi: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+def _compose(donor: Case, host: Case, M: np.ndarray, roi: np.ndarray, mode: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     dmask, dimage = _warp_donor(donor, host, M)
     dh = (dmask == 4) | (dmask == 5)
-    h, w = host.image_hw
     base, blend, _ = _local_fill(host.image, host.mask, roi)
 
-    # Donor label mask is transformed separately with nearest-neighbour.
-    # The host non-heart labels remain untouched by construction.
+    # Remove the host heart first. The old heart pixels become local background
+    # unless the transformed donor explicitly writes there.
+    host_heart = _fused_heart(host.mask).astype(bool)
     out_mask = host.mask.copy()
+    out_mask[host_heart] = 0
+
     donor_soft = dh.astype(np.float32)
-    # Slight feather only at the outer seam; the mask itself remains hard and nearest-neighbour.
     donor_alpha = cv2.GaussianBlur(donor_soft, (5, 5), 0)
     donor_alpha = np.clip(donor_alpha, 0.0, 1.0) * blend[..., 0]
     donor_alpha = donor_alpha[..., None]
@@ -248,10 +273,15 @@ def _compose(donor: Case, host: Case, M: np.ndarray, roi: np.ndarray) -> tuple[n
     out_image[dh] = dimage[dh]
     out_image = np.clip(out_image, 0, 255).astype(np.uint8)
 
-    # Start from host label map, then write donor heart labels only inside ROI.
+    # Only the transformed donor heart labels may be written. All other host
+    # labels (ID1/2/3, and ID6 in strict mode) stay byte-identical.
     heart_region = dh & (roi > 0)
     out_mask[heart_region] = dmask[heart_region]
-    # Ensure non-heart host labels are untouched and no donor non-heart label leaked.
+    if mode == "conditional":
+        # Donor heart may extend beyond the original-host-heart ROI over host
+        # ID6; the caller still verifies that ID1/2/3 are untouched and reports
+        # the resulting ID6/Reference change.
+        out_mask[dh] = dmask[dh]
     out_mask[(out_mask < 0) | (out_mask > 6)] = 0
     return out_image, out_mask, dmask, dh, donor_alpha[..., 0]
 
@@ -263,22 +293,23 @@ def _candidate_scales(donor: Case, host: Case) -> list[float]:
     return sorted(set(float(s) for s in np.clip(np.r_[base, SCALE_GRID], 0.70, 1.35)), key=lambda s: abs(s - base))
 
 
-def _try_pair(donor: Case, host: Case, fold: int) -> tuple[Attempt | None, tuple | None]:
-    """Find the best allowed transform, or return None.
+def _try_pair(donor: Case, host: Case, fold: int, mode: str) -> tuple[Attempt | None, tuple | None]:
+    """Search a fixed 2D similarity-transform grid for one admissible pair.
 
-    Conditional interpretation used here: the donor heart may occupy the host
-    ID6 environment (the host's *original heart position* is the anchor), but
-    it may never touch host ID1/ID2/ID3. Host ID6 is recomputed after the heart
-    replacement. This is explicitly reported as a conditional result because it
-    does not satisfy the stricter "ID6 byte-identical" requirement.
+    strict      : donor must fit in host background or the original host heart
+                  footprint; ID1/2/3/6 remain byte-identical, Reference exactly
+                  invariant.
+    conditional : donor may additionally occupy host ID6 environment; ID6 and
+                  Reference drift are measured and reported, never treated as a
+                  strict pass.
     """
+    if mode not in {"strict", "conditional"}:
+        raise ValueError(f"unknown mode: {mode}")
     host_roi = _roi_mask(host.image_hw, host.bbox)
     host_heart = _fused_heart(host.mask).astype(bool)
     host6 = largest_component(host.mask == 6)
     if host6 is None:
         return None, None
-    host6_centroid = _centroid(host6)
-    host6_area = int(host6.sum())
     best = None
     rotation = _wrap_axis_delta(host.obb_angle - donor.obb_angle)
     for scale in _candidate_scales(donor, host):
@@ -292,13 +323,19 @@ def _try_pair(donor: Case, host: Case, fold: int) -> tuple[Attempt | None, tuple
                 total = int(dh.sum())
                 if total == 0:
                     continue
-                # Host ID1/2/3 are hard-protected. The heart may fill ID6, which
-                # is the host's thoracic environment, and may not leave ROI.
                 if int((dh & np.isin(host.mask, [1, 2, 3])).sum()) > 0:
                     continue
-                if int((dh & (host_roi == 0)).sum()) > 0:
-                    continue
-                keep = float((dh & (host_roi > 0)).sum()) / total
+                # In strict mode the donor may occupy only background or the
+                # host's original heart pixels. ID6 is never writable.
+                if mode == "strict":
+                    writable = host_heart | (host.mask == 0)
+                    if int((dh & ~writable).sum()) > 0:
+                        continue
+                else:
+                    if int((dh & (host_roi == 0)).sum()) > 0:
+                        continue
+                permitted = writable if mode == "strict" else (host_roi > 0)
+                keep = float((dh & permitted).sum()) / total
                 if keep < MIN_KEEP_FRAC:
                     continue
                 inter = int((dh & host_heart).sum())
@@ -306,54 +343,69 @@ def _try_pair(donor: Case, host: Case, fold: int) -> tuple[Attempt | None, tuple
                 if dice < MIN_DICE:
                     continue
                 trial = host.mask.copy()
+                trial[host_heart] = 0
                 trial[dh] = dmask[dh]
-                # Host ID6 remains host ID6 everywhere not occupied by donor heart.
-                # (No arbitrary pixel becomes ID6: only existing ID6 stays ID6.)
                 if not all(np.array_equal(trial == lid, host.mask == lid) for lid in (1, 2, 3)):
+                    continue
+                if mode == "strict" and not np.array_equal(trial == 6, host.mask == 6):
                     continue
                 syn = axes_from_mask(trial)
                 if not (np.isfinite(syn["card_axis"]) and np.isfinite(syn["ref_axis"])):
                     continue
-                # Report, do not force, the reference change caused by ID6 edits.
                 ref_delta = abs((syn["ref_axis"] - host.axes["ref_axis"] + 90) % 180 - 90)
+                if mode == "strict" and ref_delta > 1e-12:
+                    continue
                 trial6 = largest_component(trial == 6)
                 if trial6 is None:
                     continue
-                c6 = _centroid(trial6)
-                region6_change = float(np.abs((trial == 6).astype(np.int8) - (host.mask == 6).astype(np.int8)).sum() / max(1, host6_area))
+                region6_change = int(np.abs((trial == 6).astype(np.int8) - (host.mask == 6).astype(np.int8)).sum())
                 card_delta = abs((syn["card_axis"] - host.axes["card_axis"] + 90) % 180 - 90)
+                if card_delta < MIN_CARD_DELTA:
+                    continue
                 full_delta = abs(
                     acute_angle_between_lines(syn["card_axis"], syn["ref_axis"])
                     - acute_angle_between_lines(host.axes["card_axis"], host.axes["ref_axis"])
                 )
-                score = (dice, keep, -region6_change)
+                score = (scale, keep, -region6_change)
                 if best is None or score > best[0]:
                     best = (score, {
                         "scale": scale, "rotation": rotation, "keep": keep,
-                        "overlap123": 0, "outside": 0, "dice": dice,
-                        "card_delta": card_delta, "full_delta": full_delta,
-                        "ref_delta": ref_delta, "M": M,
+                        "dice": dice, "card_delta": card_delta,
+                        "full_delta": full_delta, "ref_delta": ref_delta,
+                        "region6_change": region6_change, "M": M,
+                        "donor_pixels": total,
                     })
     if best is None:
         return None, None
     b = best[1]
-    out_image, _, _, _, _ = _compose(donor, host, b["M"], host_roi)
-    dm = _warp_donor(donor, host, b["M"])[0]
-    dh = (dm == 4) | (dm == 5)
-    out_mask = host.mask.copy()
-    out_mask[dh] = dm[dh]
+    out_image, out_mask, dm, dh, _ = _compose(donor, host, b["M"], host_roi, mode)
     syn = axes_from_mask(out_mask)
     if not all(np.array_equal(out_mask == lid, host.mask == lid) for lid in (1, 2, 3)):
         raise RuntimeError("host non-heart label changed after composition")
-    ref_delta = abs((syn["ref_axis"] - host.axes["ref_axis"] + 90) % 180 - 90)
+    if mode == "strict":
+        if not np.array_equal(out_mask == 6, host.mask == 6):
+            raise RuntimeError("host ID6 changed in strict mode")
+        if abs((syn["ref_axis"] - host.axes["ref_axis"] + 90) % 180 - 90) > 1e-12:
+            raise RuntimeError("reference axis changed in strict mode")
     attempt = Attempt(
-        fold=fold, donor_uid=donor.uid, host_uid=host.uid, accepted=True, reason="ok",
+        fold=fold, donor_uid=donor.uid, host_uid=host.uid, accepted=True, mode=mode, reason="ok",
+        donor_pixels=int(b["donor_pixels"]), placed_pixels=int(dh.sum()),
         scale=float(b["scale"]), rotation_deg=float(b["rotation"]), keep_frac=float(b["keep"]),
-        overlap_id123=int(b["overlap123"]), outside_roi=int(b["outside"]),
+        overlap_id123=0, outside_roi=0,
         card_dice=float(b["dice"]), card_delta_deg=float(b["card_delta"]),
-        full_delta_deg=float(b["full_delta"]), ref_delta_deg=float(ref_delta),
+        full_delta_deg=float(b["full_delta"]), ref_delta_deg=float(b["ref_delta"]),
+        id6_changed_pixels=int(b["region6_change"]),
+        host_card_axis=float(host.axes["card_axis"]),
+        donor_card_axis=float(donor.axes["card_axis"]),
+        synthetic_card_axis=float(syn["card_axis"]),
+        host_ref_axis=float(host.axes["ref_axis"]),
+        synthetic_ref_axis=float(syn["ref_axis"]),
+        host_full_angle=float(acute_angle_between_lines(host.axes["card_axis"], host.axes["ref_axis"])),
+        donor_full_angle=float(acute_angle_between_lines(donor.axes["card_axis"], donor.axes["ref_axis"])),
+        synthetic_full_angle=float(acute_angle_between_lines(syn["card_axis"], syn["ref_axis"])),
     )
     return attempt, (out_image, out_mask, syn)
+
 
 def _draw_axis_overlay(image: np.ndarray, mask: np.ndarray, axes: dict, title: str) -> np.ndarray:
     vis = image.copy()
@@ -402,13 +454,10 @@ def _tile(image: np.ndarray, title: str, mask: np.ndarray | None = None, axes: d
 
 
 def _make_contact_sheet(results: list[dict]) -> np.ndarray:
-    per = min(6, max(1, len(results)))
     rows = []
-    for i in range(0, per):
-        r = results[i]
+    for i, r in enumerate(results):
         host, donor = r["host"], r["donor"]
         donor_tile = donor.image.copy()
-        # Highlight donor heart region on donor tile.
         dh = _fused_heart(donor.mask).astype(bool)
         donor_tile[dh] = (0.65 * donor_tile[dh] + 0.35 * np.array([255, 80, 80])).astype(np.uint8)
         items = [
@@ -419,25 +468,23 @@ def _make_contact_sheet(results: list[dict]) -> np.ndarray:
             _tile(r["out_image"], f"Composite mask {i+1:02d}", r["out_mask"], r["syn_axes"]),
             _tile(r["out_image"], f"Axes {i+1:02d}", r["out_mask"], r["syn_axes"]),
         ]
-        row = np.hstack(items)
-        rows.append(row)
+        rows.append(np.hstack(items))
     return np.vstack(rows)
 
 
-def _pick_pairs(cases: list[Case], fold: int, n_pairs: int) -> list[tuple[Case, Case]]:
+def _pick_pairs(cases: list[Case], fold: int, n_pairs: int, mode: str) -> tuple[list[tuple[Case, Case, Attempt, tuple]], list[dict]]:
     candidates = [c for c in cases if c.fold != fold]
     if len(candidates) < 2:
-        return []
+        return [], []
     rng = np.random.default_rng(DEFAULT_SEED + fold)
-    # Bounded deterministic candidate pool. This is a feasibility prototype, not
-    # an exhaustive search over all training cases.
-    if len(candidates) > 80:
-        idx = rng.choice(len(candidates), size=80, replace=False)
+    if len(candidates) > 40:
+        idx = rng.choice(len(candidates), size=40, replace=False)
         candidates = [candidates[i] for i in sorted(idx)]
     chosen = []
+    failures = []
     used_hosts: set[str] = set()
-    # Keep donors and hosts different and stable. Iterate deterministic shuffled donors.
     donors = list(rng.permutation(candidates))
+    tried_pairs = 0
     for donor in donors:
         if len(chosen) >= n_pairs:
             break
@@ -446,12 +493,39 @@ def _pick_pairs(cases: list[Case], fold: int, n_pairs: int) -> list[tuple[Case, 
             break
         hosts = list(rng.permutation(hosts))
         for host in hosts:
-            attempt, payload = _try_pair(donor, host, fold)
+            tried_pairs += 1
+            attempt, payload = _try_pair(donor, host, fold, mode)
             if attempt is not None:
                 chosen.append((donor, host, attempt, payload))
                 used_hosts.add(host.uid)
                 break
-    return chosen
+            failures.append({
+                "fold": fold, "mode": mode, "donor_uid": donor.uid, "host_uid": host.uid,
+                "reason": "no_admissible_transform",
+                "donor_heart_px": int(_fused_heart(donor.mask).sum()),
+                "host_heart_px": int(_fused_heart(host.mask).sum()),
+                "host_id6_px": int((host.mask == 6).sum()),
+            })
+    return chosen, failures
+
+
+def _summary_line(attempts: list[Attempt]) -> str:
+    if not attempts:
+        return "n=0"
+    card = np.asarray([a.card_delta_deg for a in attempts], dtype=float)
+    full = np.asarray([a.full_delta_deg for a in attempts], dtype=float)
+    ref = np.asarray([a.ref_delta_deg for a in attempts], dtype=float)
+    scales = np.asarray([a.scale for a in attempts], dtype=float)
+    keep = np.asarray([a.keep_frac for a in attempts], dtype=float)
+    return (
+        f"n={len(attempts)} card_delta median/p90/max="
+        f"{np.median(card):.3f}/{np.percentile(card,90):.3f}/{card.max():.3f} deg; "
+        f"full_delta median/p90/max="
+        f"{np.median(full):.3f}/{np.percentile(full,90):.3f}/{full.max():.3f} deg; "
+        f"ref_delta median/max={np.median(ref):.3f}/{ref.max():.3f} deg; "
+        f"scale median/range={np.median(scales):.3f}/[{scales.min():.3f},{scales.max():.3f}]; "
+        f"keep median/min={np.median(keep):.4f}/{keep.min():.4f}"
+    )
 
 
 def main() -> int:
@@ -459,6 +533,7 @@ def main() -> int:
     parser.add_argument("--n-pairs", type=int, default=N_PAIRS)
     parser.add_argument("--folds", type=str, default="0", help="comma-separated fold ids")
     parser.add_argument("--out", type=Path, default=ROOT / "reports" / "same_ga_cardiac_inpainting_contact_sheet_v1.png")
+    parser.add_argument("--mode", choices=["strict", "conditional", "auto"], default="auto")
     args = parser.parse_args()
 
     manifest = resolve_paths(load_formal_manifest())
@@ -467,50 +542,80 @@ def main() -> int:
     retrospective = df[df["cohort"] == "retrospective"].copy()
 
     all_cases = []
+    load_failures = []
     for row in retrospective.itertuples():
         try:
             all_cases.append(_load_case(row))
-        except Exception:
-            continue
-    by_fold = {f: [c for c in all_cases if c.fold == f] for f in sorted(retrospective["fold"].unique())}
+        except Exception as exc:
+            load_failures.append({"uid": row.uid, "reason": str(exc)})
+    print(f"loaded={len(all_cases)} retrospective={len(retrospective)} load_failures={len(load_failures)}")
 
     results = []
     attempts = []
+    failures = []
+    modes = ["strict", "conditional"] if args.mode == "auto" else [args.mode]
     for fold_text in args.folds.split(","):
         fold = int(fold_text.strip())
-        chosen = _pick_pairs(all_cases, fold, args.n_pairs)
-        print(f"fold {fold}: {len(chosen)} accepted pairs")
-        for donor, host, attempt, payload in chosen:
-            results.append({"donor": donor, "host": host, "attempt": attempt, "out_image": payload[0], "out_mask": payload[1], "syn_axes": payload[2]})
-            attempts.append(attempt)
+        remaining = args.n_pairs - len(results)
+        if remaining <= 0:
+            break
+        for mode in modes:
+            chosen, fail = _pick_pairs(all_cases, fold, remaining, mode)
+            print(f"fold {fold} mode={mode}: accepted={len(chosen)} tried_pairs={len(fail)+len(chosen)}")
+            failures.extend(fail)
+            for donor, host, attempt, payload in chosen:
+                results.append({
+                    "donor": donor, "host": host, "attempt": attempt,
+                    "out_image": payload[0], "out_mask": payload[1], "syn_axes": payload[2],
+                })
+                attempts.append(attempt)
+            if chosen:
+                break
 
     if not results:
-        print("ERROR: no accepted pairs")
+        print("ERROR: no accepted pairs in any requested mode")
+        print(f"attempted_pair_searches={len(failures)} load_failures={len(load_failures)}")
         return 2
 
-    # Final hard checks.
     for r in results:
-        host, out_mask, syn = r["host"], r["out_mask"], r["syn_axes"]
+        host, out_mask, syn, a = r["host"], r["out_mask"], r["syn_axes"], r["attempt"]
         for lid in (1, 2, 3):
             if not np.array_equal(out_mask == lid, host.mask == lid):
                 raise RuntimeError(f"host label {lid} changed for {host.uid}")
-        if not np.array_equal(out_mask == 1, host.mask == 1):
-            raise RuntimeError(f"host ID1 changed for {host.uid}")
         if not np.array_equal(np.isin(out_mask, np.arange(0, 7)), np.ones_like(out_mask, dtype=bool)):
             raise RuntimeError("unexpected label value")
-        if abs((syn["ref_axis"] - host.axes["ref_axis"] + 90) % 180 - 90) > 1e-12:
-            raise RuntimeError("reference axis changed")
+        if a.mode == "strict":
+            if not np.array_equal(out_mask == 6, host.mask == 6):
+                raise RuntimeError("host ID6 changed in strict case")
+            if abs((syn["ref_axis"] - host.axes["ref_axis"] + 90) % 180 - 90) > 1e-12:
+                raise RuntimeError("reference axis changed in strict case")
+        # Synthetic angles must equal a deterministic recomputation from the composite mask.
+        recomputed = axes_from_mask(out_mask)
+        if not (np.isfinite(recomputed["card_axis"]) and np.isfinite(recomputed["ref_axis"])):
+            raise RuntimeError("synthetic axes not finite")
+        if abs(a.synthetic_card_axis - recomputed["card_axis"]) > 1e-12:
+            raise RuntimeError("synthetic Card axis is not deterministic")
+        if abs(a.synthetic_ref_axis - recomputed["ref_axis"]) > 1e-12:
+            raise RuntimeError("synthetic Reference axis is not deterministic")
 
     sheet = _make_contact_sheet(results)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(args.out), sheet)
 
-    print(f"accepted={len(results)} attempted={len(attempts)} sheet={args.out}")
+    strict_n = sum(a.mode == "strict" for a in attempts)
+    cond_n = sum(a.mode == "conditional" for a in attempts)
+    strict_exact = sum(a.mode == "strict" and a.ref_delta_deg <= 1e-12 for a in attempts)
+    id6_exact = sum(a.id6_changed_pixels == 0 for a in attempts)
+    print(f"accepted={len(results)} strict={strict_n} conditional={cond_n} "
+          f"strict_ref_exact={strict_exact} id6_byte_identical={id6_exact}")
+    print(f"pair_search_failures={len(failures)} load_failures={len(load_failures)}")
+    print("SUMMARY", _summary_line(attempts))
+    print("uid,fold,mode,donor,host,scale,rotation,keep,card_dice,card_delta,full_delta,ref_delta,id6_changed")
     for a in attempts:
         print(
-            f"{a.fold},{a.donor_uid},{a.host_uid},{a.accepted},{a.reason},{a.scale:.3f},"
-            f"{a.rotation_deg:.2f},{a.keep_frac:.4f},{a.overlap_id123},{a.outside_roi},"
-            f"{a.card_dice:.4f},{a.card_delta_deg:.3f},{a.full_delta_deg:.3f},{a.ref_delta_deg:.3f}"
+            f"{a.host_uid},{a.fold},{a.mode},{a.donor_uid},{a.host_uid},{a.scale:.4f},"
+            f"{a.rotation_deg:.3f},{a.keep_frac:.4f},{a.card_dice:.4f},"
+            f"{a.card_delta_deg:.4f},{a.full_delta_deg:.4f},{a.ref_delta_deg:.4f},{a.id6_changed_pixels}"
         )
     return 0
 
