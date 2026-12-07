@@ -1,0 +1,34 @@
+{
+  "experiment": "R1-C",
+  "variant": "C",
+  "name": "Target + context: all known anatomy with ID8 merged into thorax",
+  "mid_dataset": {
+    "id": 505,
+    "name": "Dataset505_R1TargetContext",
+    "source": "Dataset503_MidPregnancyCardiac",
+    "cases": 890,
+    "label_mapping": {"0": 0, "1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 6, "9": 8},
+    "labels": {"background": 0, "left_atrium": 1, "left_ventricle": 2, "right_atrium": 3, "right_ventricle": 4, "target_vertebra": 5, "target_thorax": 6, "endocardial_border": 7, "interventricular_septum": 8},
+    "output_classes": 9,
+    "ignore": null,
+    "id8_rule": "merge_into_thorax"
+  },
+  "mid_training": {
+    "configuration": "2d",
+    "plans": "nnUNetPlansFrom501",
+    "epochs": 300,
+    "fold": "all",
+    "batch_size": 5,
+    "patch_size": [768, 768],
+    "initialization": "random",
+    "trainer": "nnUNetTrainer_300Epochs"
+  },
+  "early_transfer": {
+    "dataset": "Dataset501_EarlyRetroCardiac",
+    "folds": [0, 1, 2, 3, 4],
+    "epochs": 300,
+    "trainer": "nnUNetTrainer_R1EncoderOnly",
+    "encoder_frozen": false,
+    "optimizer_state_restored": false
+  }
+}
