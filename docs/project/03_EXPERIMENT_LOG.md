@@ -2,7 +2,7 @@
 
 **文档版本：** v1.0  
 **整理日期：** 2026-11-23  
-**状态：** E0/E1/E2/E3/HET-PSM/M1/M1.1/JT Fold 0 已归档；Card Axis 几何路线已关闭；S1 仅完成 R0-0/R0-2/R0-1；Phase 13–17 及后续可行性研究已归档（2026-12-04 更新，未启动新训练）
+**状态：** E0/E1/E2/E3/HET-PSM/M1/M1.1/JT Fold 0 已归档；R1-B/R1-C 已归档为 DONE，类别监督范围研究 STOP；ID6-R0/F0/F1/F1.1 与 G1 审计已完成，G1 STOP、HN1 仅保留实现与协议；Card Axis 几何路线已关闭；S1 仅完成 R0-0/R0-2/R0-1；Phase 13–17 及后续可行性研究已归档（2026-12-08 归档索引更新，未启动新训练）
 
 ## 1. 当前研究假设
 
@@ -331,6 +331,37 @@ Multicenter 442例：外部测试； - Prospective 411例：前瞻测试。
 - 只有某一外部队列改善：需分析队列差异，不得据此反向调参。
 - N_valid变化：必须显式报告，不能用不同分母的MAE直接比较。
 
+### R1-B / R1-C｜中孕期选择性解剖监督（DONE，STOP）
+
+- Experiment ID：R1-B（Target-only，`Dataset504_R1TargetOnly`）、R1-C（Target+Context，`Dataset505_R1TargetContext`）
+- 状态：**DONE，研究结论 STOP**。B/C 中孕均训练 300 epochs；早孕原始 Fold 0–4 各 300 epochs；B/C 五折 checkpoint_best/final 完整，退出码 0。未修改历史 checkpoint。
+- 标签定义（冻结）：B 将原始 0,1,2,3,4,7,9→0、5→1（胸椎）、6,8→2（胸腔）；C 保留 1–7，6,8→6（胸腔）、9→8（室间隔）。两组均无 Ignore。**原始 ID8 并入中孕 ID6 胸腔是操作性合并，不是解剖学结论；R1 的“胸腔监督”实际是 ID6+ID8，不能解释为 ID6 单独监督。** 详见 `experiments/R1_selective_supervision/README.md`。
+- 评价协议：A/B/C 统一；Retrospective OOF 使用各 Fold epoch-300 验证 Mask；Multicenter/Prospective 使用五折 `checkpoint_best.pth` ensemble、无 TTA；冻结 `manual_ref_axis` 与 180° 周期误差。A 基线复算与 E3 正式结果一致（Internal Ref MAE 2.4038°、Full MAE 3.6472°）。
+- 主要 Reference 结果（MAE）：Retrospective A/B/C = 2.4038/2.5066/2.5785°；Multicenter = 3.3115/3.2365/3.2526°；Prospective = 2.5040/2.5319/2.5313°。
+- 统计：九个主要配对比较（B−A、C−B、C−A × 三队列）95% CI **全部跨 0**，Holm 校正后均不显著。B−A 内部 +0.1028°、Multicenter −0.0749°、Prospective +0.0279°；C−B 为 −0.0617°、+0.0160°、−0.0005°。方向不一致，不能宣称稳定收益。
+- 次要观察：C 相对 B 的 Full Angle 在 Multicenter −0.1748° [−0.3651,−0.0102]、Prospective −0.1155° [−0.2267,−0.0046]；但 C−A 的 Full Angle 均跨 0，不能转化为相对历史基线的稳定优势。C 消除了 Retrospective 1 例 ID1 完全丢失，但外部 4–5 例共享 ID6 最大连通域错误仍在。
+- 结论：**B、C 均未在正式 Reference Axis 终点获得稳定收益；终止类别监督范围研究，不再调参。** 保留全部代码、checkpoint 与病例级评价结果。
+- 归档：`reports/r1_selective_supervision_report_v1.md`；代码 `experiments/R1_selective_supervision/`；病例级结果 `local/r1_selective_supervision/evaluation/`（不入 Git）。后续研究方向转入 ID6 胸腔定位机制（见下一条与 `reports/early_thorax_ID6_localization_audit_v1.md`）。
+
+### ID6-R0｜早孕 ID6 胸腔定位机制审计（DONE，纯 CPU）
+
+- 状态：**DONE，archived**。只读已有 R1 预测 Mask 的病例级 CSV 与 endpoint diagnostics；未训练、未推理、未改 GT/Fold/Manifest/checkpoint。
+- 主要发现：ID6 并非全局分割失败。三队列 ID6 Dice 0.95–0.96、IoU 0.91–0.93，无 ID6 完全缺失。Multicenter 存在 4–5 例 **ID6 最大连通域错误切换**，均为区域合并/面积膨胀（预测面积约 GT 的 2.0–2.6 倍），质心偏移 450–700 px，Reference 误差 9–59°；剔除这些病例后 Multicenter Ref MAE 由 3.24–3.31° 降至 2.75–2.78°，接近该队列 GT 几何地板 2.774°。Retrospective 为另一种罕见机制：最大连通域正确但质心漂移/面积膨胀（2 例 >50 px）；Prospective 无严重 ID6 拓扑失败，残差主要由 Mask 与 `manual_ref_axis` 的几何地板（2.793°）贡献。
+- 端点替换：Multicenter 中 GT ID6 + Pred ID1 将 MAE 降至 ~2.79–2.83°，接近 GT 地板；Pred ID6 + GT ID1 仅小幅下降 → ID6 是更明显的模型侧端点限制。Retrospective/Prospective 无稳定单端点主导；端点贡献不可相加。
+- 与 E2 关系：E2 的 5 例 Multicenter 严重负迁移与 R1 共享 ID6 flip 属于**同类机制**（ID6 Dice 仅中度下降、面积合并、质心大偏移、ID1 相对稳定）；但 E2 报告已将病例匿名化为 EXT-W01…W05，当前只读输入中没有可一一对应的 UID，故“同机制”有证据，“同病例”仍是未解决问题，不作假设。
+- 下一方向：先做纯几何、单变量的 ID6 最大连通域合理性门控（G1），仅用 Retrospective 冻结规则，Multicenter/Prospective 独立验证；不通过再单独测试 ID1 空间锚定（G2）。不同时修改网络/Loss/增强/后处理。
+- 归档：`reports/early_thorax_ID6_localization_audit_v1.md`；脚本 `scripts/40_id6_localization_audit.py`；病例级审计产物在 `local/id6_localization_audit/`（不入 Git）。
+
+### ID6-G1｜ID6 最大连通域面积合理性门控（DONE，无效，STOP）
+
+- 状态：**DONE，archived；G1 判定无效，终止该规则。** 纯 CPU、只读已有 A/B/C 预测 Mask；未训练、未推理、未使用外部 GT 定阈值、未引入 ID1 空间锚定或形状判据。
+- 规则：Retrospective GT ID6 最大连通域归一化面积（component_area / image_h×w）。Retrospective 按 Fold 交叉拟合 Q05/Q99（其余四折），Multicenter/Prospective 用全部 621 Retrospective GT 的固定 Q05=0.114627、Q99=0.366207。预测最大连通域 >Q99 才触发；在其余连通域中选面积最大且落在 [Q05,Q99] 的候选；无候选则保留原始结果并标记无法修正。
+- 结果：A/B/C 各 1,428/1,426/1,428 例未触发；触发 46/48/46 例，全部为 `triggered_unrepairable`；**成功替换 0 例、Reference 改变 0 例**。三队列 × 三方法 Raw 与 G1 的 MAE、MedAE、P95、Acc@5/7、Invalid 数完全一致；Bootstrap G1−Raw 全部为 0.0000°、CI [0,0]。
+- 关键失败原因：ID6-R0 的“面积 2.0–2.6× GT”指 **ID6 总预测面积**；Multicenter 4–5 例严重病例的总场膨胀，而最大单连通域仅约 0.13–0.22 归一化面积，低于 Q99 0.366，因此 G1 不触发。G1 触发的病例与 R1 最大连通域选择错误集合交集为 0；触发病例几乎都是单连通域、位置基本正确的“整体偏大胸腔”，没有第二候选可供替换。
+- 后续修正（ID6-F0，2026-12-06）：严格组件/GT 重叠分析显示，此前“多碎片合并场”的概括不够准确。真实机制是 **远端假阳性组件累积并抢占最大连通域**；GT 胸腔主体通常仍完整存在于另一组件，并非胸腔本身碎成多片。见本节下方 ID6-F0 与 D-057。
+- 结论：**G1 对真实失败机制无效且无替换能力；停止该规则，不再调 Q99、不加形状/位置/ID1 判据。** 若继续，应研究 **ID6 总预测场的空间合理性/碎片合并**，而不是单连通域选择；G2（ID1 空间锚定）作为独立的下一假设，须重新预注册，并先验证多碎片场景下能否重建胸腔。
+- 归档：`reports/early_thorax_ID6_G1_feasibility_v1.md`；脚本 `scripts/41_id6_g1_component_gate.py`；病例级结果在 `local/id6_g1/`（不入 Git）。
+
 ### HET-PSM｜中孕期层次预训练（Side Membership）→ 早孕期 Encoder-only 迁移
 
 - Experiment ID：HET-PSM（B1 中孕期预训练 + B2 早孕期五折微调）
@@ -353,6 +384,38 @@ Multicenter 442例：外部测试； - Prospective 411例：前瞻测试。
 - 敏感性：目标病例再次丢失 ID1（Dice 0.114→0.000，Ref 1.5°→85.3°）。排除该单例后（n=124，仅敏感性）Reference Δ 降至 +0.021°（跨 0），但 **Full Δ 仍为 +0.302° [+0.031,+0.608]，依然显著恶化** → Full 退化是多例分布性退化，非单例驱动。
 - 结论：**Fold 0 上尺度增广未带来任何获益，并显著恶化 Full Angle。**"训练尺度不匹配导致小 ID1 失败"的假设未获支持：在 ID1 最小的四分位层（<6701 px，n=22）Dice 与 Full MAE 均未改善。出现"Mean Dice 基本不变而 Full Angle 显著恶化"的解耦，提示 Dice 对 ID1 空间结构关系不敏感。不建议据此扩到其余四折，也不建议继续调该增广参数。仅单折，不是五折或泛化结论。
 - 归档：`reports/JT-C_ScaleAug_fold0_evaluation.md`；Trainer 在 `experiments/JT/jt_trainer.py`，启动脚本 `experiments/JT/scripts/26_train_jt_c_scaleaug_fold0.sh`；原始产物留在 `local/phase0/jt_formal/JT-C-ScaleAug/` 与 `local/phase0/jt_eval_best/JT-C-ScaleAug/`，未修改历史实验。
+
+### ID6-F0｜ID6 预测场级碎片与区域合并审计（DONE，纯 CPU）
+
+- 状态：archived（只读已有 A/B/C 预测 Mask 与 GT；未训练、未推理、未改 Mask/GT/Fold/Manifest/checkpoint）。
+- 研究问题：Multicenter 严重 ID6 失败究竟是胸腔碎片化、非胸腔区域错误纳入，还是最大连通域选择错误？
+- 设计：全部 1,474 例 × A/B/C（4,422 个方法-病例评价），8 连通，严格区分总预测场面积、最大面积组件、最大 GT 重叠组件；输出病例级/组件级指标与 7 个严重 UID 的叠加图。
+- 结果：4 个共享 Multicenter 严重病例（匿名编号 `EXT-W01`–`EXT-W04`）的最大面积组件 GT 捕获率为 **0.000**，而另一组件捕获 **0.86–0.97** 的 GT ID6；均为面积 rank 2。GT 胸腔只与 1–2 个预测组件相交，**不是真正的胸腔碎片化**。预测场膨胀主要来自远离胸腔的 GT 背景假阳性（96–99.6%），FP 中位距离 283–512 px。A 额外出现 `EXT-W05` 最大组件翻转；B/C 在该例最大组件为正确胸腔，但总场仍约 1.9–2.0× GT、质心偏移 266–290 px。另有 `EXT-W06`、`EXT-W07`（以及较轻的 `EXT-W08`）为主组件正确但远端假阳性导致总场膨胀、无最大组件翻转的场级变体。
+- 组件级核对：上述 4 例在 A/B/C 下的最大面积组件 **100% 为 GT 背景（label 0）**，GT ID6 像素为 0、GT 标签 1–5 像素为 0；其与真正胸腔组件的包围盒 IoU=0，最近边界距离 90.7–206.3 px，质心相距 455.5–694.0 px → 错误组件与胸腔完全空间分离，不是胸腔碎片或边界合并。`EXT-W05` 在 A 为同一远端机制；B/C 最大组件已回到胸腔（GT 捕获 0.88，rank 1），但仍有 6,558–6,812 个假阳性像素、总场 1.87–2.03× GT、质心偏移 266–290 px，说明 B/C 只移除了“最大组件抢占”，未消除“场级假阳性膨胀”。明细：`local/id6_f0/severe_component_label_composition.csv`。
+- 队列差异：Retrospective 两例（匿名编号 `RET-W01`、`RET-W02`）为最大组件正确但局部膨大/质心漂移；Prospective 无严重场级拓扑（面积比 ≤1.14，无 rank>1）。A/B/C 定性失败结构相同，B/C 未稳定消除场级假阳性累积。
+- 结论：严重 Multicenter 机制应表述为 **远端假阳性组件合并/抢占最大连通域**，而非胸腔碎片化；这也解释了 G1 的单组件面积规则为何失效。仅凭 ID6 场级结构可见异常指纹（最大组件 GT 捕获≈0、另一组件捕获高、最佳组件 rank 2、FP 远离胸腔、总场膨胀），但 Lcap/Bcap/rank 在本轮是 GT oracle 诊断量，尚不能作为推理时规则。
+- 下一步：只预注册一个方向——**场级假阳性/组件合并识别**，Retrospective 开发、Multicenter/Prospective 独立验证；不重启 G1，不先做 G2，不设计阈值或修复算法。
+- 归档：`reports/early_thorax_ID6_F0_field_audit_v1.md`；脚本 `scripts/42_id6_f0_field_audit.py`；病例级结果与可视化在 `local/id6_f0/`（不入 Git）。
+
+### ID6-F1｜ID6-only 场级异常识别（DONE，纯 CPU）
+
+- 状态：**DONE，archived**。只读 F0 场级/组件级表；固定 7 个 ID6 Mask 几何特征与组合评分；未训练、未推理、未使用 GPU、未重跑 F0、未改 GT/Fold/Manifest/Mask。
+- 校准：Retrospective 按 Fold 交叉拟合；每个参考样本只用其余参考样本做 LOO 经验分布；Multicenter/Prospective 固定使用全部 621 Retrospective 例的 LOO-Q99=2.315970（A/B/C 相同）。外部与前瞻结果未参与阈值选择。
+- 结果：Retrospective 报警率 A/B/C=1.77%/1.61%/0.81%，ROC-AUC=0.994/0.998/0.993；Multicenter 报警率=11.99%/10.86%/11.99%，AUC=0.960/0.960/0.961，但 Precision 仅 0.094/0.083/0.075；Prospective 报警率=0.97%/0.49%/0.73%，冻结标签无阳性病例。
+- 已知严重病例：Retrospective A/B 命中 2/2、C 命中 1/2；Multicenter A/B/C 均命中 5/5。Multicenter B/C 的冻结阳性数为 4，但 F0 已知严重集合仍为 5。
+- 结论：ID6-only 异常分数具有队列内排序/筛查价值，但跨队列固定 Q99 存在明显分布移位和 FP 负担，暂不具备可部署操作点价值；**暂不进入 G2**。Prospective 无阳性标签，不能把少量报警解释为特异性收益。
+- 执行说明：首次运行在紧凑表因合并列名 `_x`/`_y` 报错并停止；已从完成的 `case_scores.csv` 恢复缺失文件，未重算评分。脚本已最小修正列名映射。
+- 归档：`reports/early_thorax_ID6_F1_anomaly_detection_v1.md`；脚本 `scripts/43_id6_f1_anomaly_detection.py`；统计与评分在 `local/id6_f1/`（不入 Git）。
+
+### ID6-F1.1｜跨队列特征分布漂移审计（DONE，纯 CPU）
+
+- 状态：**DONE，archived**。只读 F1 病例级评分与 F0/F1 冻结标签；未重算异常分数、未改七特征/组合公式、未重新校准 Q99、未用外部队列调参。
+- 结果：Multicenter 正常病例相对 Retrospective 正常病例，`total_area_norm` KS 0.338–0.340、Cliff δ 0.400–0.404；`spatial_dispersion_norm` KS 0.362–0.367、δ 0.424–0.430；`bbox_occupancy` KS 0.185–0.200、δ 0.132–0.142；其余四项 KS≤0.081。Prospective 正常病例的拓扑特征与 Retrospective 接近（KS≤0.015），总场/离散度呈反向小漂移（KS 0.284–0.291，δ≈-0.27）。
+- FP 结构：Multicenter FP vs TN 的 `component_count`、`largest_component_share`、`top2_centroid_distance_norm` 均 KS≈0.57–0.61；`bbox_occupancy` KS 0.47–0.50；`total_area_norm` 仅 0.20–0.23。FP 中约 17–21 例为单组件、由 `bbox_occupancy` 驱动，其余为多组件场级异常。
+- 关键机制：Retrospective 正常 `component_count` 几乎全为 1（>1 占 0.6%–1.6%，P95=1），Q99 落在离散边界；Multicenter 正常多组件比例 7.7%–8.4%，小幅尾部增厚即可产生大量报警。因此正常分布漂移与真实场级异常并存，后者及离散阈值效应更主要。
+- 口径核对：正式阳性集按 `maxcc_selection_wrong_id6 OR centroid_shift_id6>50px`，A/B/C 阳性 5/4/4；F0 已知严重机制清单 A/B/C 为 5/5/5。B/C 多出的 1 例为 A 下发生 maxcc flip、B/C 当前未达正式阳性阈值。Sensitivity 分母为正式阳性集；“已知 5/5”为另一机制命中计数，不替代 Sensitivity。
+- 结论：高外部报警率不能主要归因于正常病例整体漂移；应视为“离散边界校准 + 真实场级异常富集 + 少量正常尾部漂移”的并存。ID6-only 有筛查价值但当前固定 Q99 不可部署；暂不进入 G2，下一步只能独立设计校准集或预注册队列质量终点，不得用外部/前瞻调阈值。Prospective 无正式阳性，其报警只能计为误报数。
+- 归档：`reports/early_thorax_ID6_F1_1_cohort_shift_audit_v1.md`；脚本 `scripts/44_id6_f1_1_cohort_shift_audit.py`；统计 `local/id6_f1_1/feature_distribution_summary.csv`（不入 Git）。
 
 ### CA-1｜Card Axis 几何方法比较（Fold 0）
 
@@ -379,3 +442,21 @@ Multicenter 442例：外部测试； - Prospective 411例：前瞻测试。
 - 结论：**单一或联合修复 ID4/ID5 分割都不能显著改善最终 Full Angle；约 3° 的 Card 残余误差主要属于几何映射层面的偏差**（左右心脏各自 OBB 长轴加权平均 ≠ 医生手绘功能轴），分割精度提升空间已很窄。**仅 Fold 0、125 例内部验证，不是五折，也不构成泛化结论。**Po 仅 10 例，其分层观察仅作探索。
 - 下一步：进入双轴误差归因（阶段 B）与几何后处理实验（阶段 C），用 GT Oracle 先确定理论上限，再评价预测 Mask 上的实际收益。
 - 归档：`reports/card_axis_oracle_v1.md`；`case_level_card_oracle.csv` 含逐例四变体角度、误差与权重，**必须留在 local**，其余聚合 CSV 亦保留于 `local/phase0/card_axis_oracle/`。
+
+### 2026-12-07｜Measurement-aware Mask 变形可行性审计（DONE，未训练）
+
+- 状态：**DONE / 可行性证据整理；未训练、未推理新模型、未修改 GT/Fold/Manifest/Mask 或外部数据**
+- 研究问题：官方 ID4/ID5 OBB 与 ID6→ID1 质心几何，对标签保持的小幅 Mask 变形是否敏感；若敏感，单一端到端角度约束模型是否存在可学习的几何通路？
+- 数据与口径：Retrospective 621 例冻结 E0 OOF Mask；外部 Multicenter 442、Prospective 411 未读取；`load_label_mask → axes_from_mask → evaluate.py::evaluate_mask_dir`，配对 Bootstrap 10000 次、seed 42。
+- 自检：621 例冻结基线与历史 E0 逐例复现，最大轴差 `2.84e-14°`、Full 差 `7.11e-15°`；官方入口 Tolerance `1e-6°` 通过；28 组扰动各抽 20 例经官方入口重算，`max_gap=0`。
+- 结果：ID4 旋转 2–4° 使 Full MAE `3.63862→3.51367/3.47167°`，Δ `−0.12495/−0.16696°`，95% CI 均不含 0，ID4 Dice `0.9879/0.9768`；ID5 旋转 2° 为 `3.54789°`，Δ `−0.09074°`；ID6 法向位移 2 px 使 Reference MAE `2.57487→1.95630°`、Full `3.42215°`，Δ `−0.21647°`。平移与拉伸收益较小且非单调。
+- 结论：**官方几何确实对可控 Mask 形状变化敏感，支持单一端到端测量约束模型的可行性假设**；但全量单探针最佳 Full `3.422°` 仍高于高年资三人共识 `2.898°`，不能把神谕扰动当结果。可微 PCA 只可作训练代理，部署必须走官方 OBB/质心几何。归档：`reports/card_axis_measurement_aware_mask_feasibility_v1.md`；脚本 `scripts/47_measurement_aware_mask_feasibility.py`；病例级结果 `local/measurement_aware_mask_feasibility/`（不入 Git）。
+
+### 2026-12-08｜冻结开发划分版本核对（DONE，未重生成）
+
+- 状态：**DONE，仅只读核对与协议锁定；未改 Fold、Manifest、GT、Mask 或任何历史结果**
+- 核心差异：原始 `/data5/xjx/zaoyun/data/j/manifest/fold.csv` 的 Retrospective 分配方法为 `StratifiedGroupKFold(n_splits=5,shuffle=True,random_state=2026,groups=fold_group_id)`；历史正式实验实际使用的是 `local/phase0/fold_v2.csv`，方法为 `StratifiedKFold(n_splits=5,shuffle=True,random_state=42)`。两文件 UID 集合相同，但 **621 例中 481 例 fold 分配不同**，只有 140 例一致。
+- 冻结文件：`local/phase0/fold_v2.csv`，MD5 `d4eb396bcb0befb3f8e62e26458767a2`，SHA256 `88b29820a45fd12715d9c911d3c3b93f9d6569c1c837ea11400e59714409d414`；Retrospective 621 例，Fold 计数 `0:125, 1:124, 2:124, 3:124, 4:124`；外部 853 例 `fold=-1 / external_test`。
+- 与 E 系列及后续实验的一致性：E0 的 `config.json` 明确 `split.source_file = local/phase0/fold_v2.csv`、`random_state=42`；E2 报告明确沿用 E0 原划分；E3 报告明确使用冻结 E0 `fold_v2.csv`（`splits_final.json` 也是 E0 版本）；M1/M1.1 的评价协议明确 folds 为 `fold_v2.csv`；JT 的 `fold_source` 为 E0 冻结 `fold_v2.csv + splits_final.json`；R1 使用 original five folds。
+- 校验：E0 OOF 的 621 个 UID 与 `fold_v2.csv` Retrospective 集合完全一致；各 Fold 计数与历史评价一致；`scripts/47_measurement_aware_mask_feasibility.py` 已增加加载时硬校验。
+- 结论：**后续一律沿用 `fold_v2.csv`，不得切回原始 fold 文件或重新生成划分**，否则会破坏与 E0/E1/E2/E3/M1/M1.1/JT/R1 及本轮所有结果的 OOF 可比性。登记为 D-062。

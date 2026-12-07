@@ -1,8 +1,8 @@
 # Experiment Archive Index v1
 
-**日期：** 2026-12-04
+**日期：** 2026-12-04（归档状态更新：2026-12-08）
 **性质：** 历史实验归档索引，不是论文摘要，也不是下一阶段研究路线。
-**当前阶段：** 历史实验归档；等待整体研究路线重构。
+**当前阶段：** 历史实验归档；R1/ID6、测量后处理与 Skeleton-mid Next 前置审计已补入索引。
 **范围：** 本索引只记录已完成、且本地已有公开 Markdown 报告的实验。`reports/` 中未逐项列出的文献综述、旧方法材料及仅设计文档不并入本索引；不以文件名推测未完成实验。
 
 ## 1. 阅读与状态口径
@@ -141,6 +141,48 @@ Phase 13、Phase 14、Phase 15、Phase B1、CA-1～CA-4、P0～P2、M01～M05、
 - BFA-0：`reports/card_axis_bfa0_boundary_facing_feasibility_v1.md`
 - 本索引：`reports/experiment_archive_index_v1.md`
 - DMA-01 公开复盘脚本：`scripts/analyze_dual_geometry_mechanisms.py`（仅含仓库相对路径与聚合流程；病例级 UID 仍只写入 `local/`）
+
+### 5.2b 2026-12-08 归档补充
+
+以下条目按主题补入归档索引；它们不改变既有实验结论，也不替代各自报告。
+
+**R1 / ID6 定位机制**
+
+- R1-B/R1-C：`reports/r1_selective_supervision_report_v1.md`；代码
+  `experiments/R1_selective_supervision/`；DONE/STOP。
+- ID6-R0：`reports/early_thorax_ID6_localization_audit_v1.md`；纯 CPU 审计。
+- ID6-G1：`reports/early_thorax_ID6_G1_feasibility_v1.md`；无效，STOP。
+- ID6-F0：`reports/early_thorax_ID6_F0_field_audit_v1.md`；场级假阳性/组件合并机制审计。
+- ID6-F1：`reports/early_thorax_ID6_F1_anomaly_detection_v1.md`；筛查信号，暂不可部署。
+- ID6-F1.1：`reports/early_thorax_ID6_F1_1_cohort_shift_audit_v1.md`；跨队列漂移审计。
+- ID6-FP-HN1：可行性报告 `reports/early_thorax_ID6_FP_HN1_feasibility_v1.md`，
+  冻结协议 `reports/early_thorax_ID6_FP_HN1_P0_protocol_v1.md`。实现
+  `experiments/HN1/` 仅归档代码与 CPU 测试；P0 尚未获准正式训练，不列为完成实验。
+
+**Measurement refinement / Skeleton-mid 路线**
+
+- 测量后处理探针：代码 `experiments/measurement_refinement/` 与
+  `scripts/46_measurement_refinement_probe.py`；本地产物在
+  `local/measurement_refinement_probe/`。尚未形成正式报告，不录入科学结论。
+- S2-1 自适应半径：`reports/card_axis_adaptive_radius_v1.md`；阴性，停止比例搜索。
+- S2-2 多尺度持久性：`reports/card_axis_multiscale_persistence_v1.md`；覆盖率不达标，终止路线。
+- A1-0 路径选择：`reports/card_axis_skeleton_path_selection_a1_feasibility_v1.md`。
+- Skeleton-mid Next Phase 0/1：`reports/skeleton_mid_next_preflight_v1.md`、
+  `reports/card_axis_skeleton_graph_reconstruction_p1_v1.md`。
+- P2-A0/P2-A1a 路径段：`reports/card_axis_skeleton_path_segments_p2a0_v1.md`、
+  `reports/card_axis_skeleton_path_segments_p2a1a_v1.md`。
+- P2-1B 反射 Chamfer 椭圆对照：`reports/card_axis_reflection_symmetry_p2_ellipse_control_v1.md`。
+- B1 λ-MST Card 评价：`reports/card_axis_lambda_mst_b1_card_evaluation_v1.md`；
+  仅 Fold 0 125 例描述性结果，不重开 B1。
+
+**设计与综述（不列为已完成实验）**
+
+- 跨孕周 Inpainting：`reports/cross_gestational_inpainting_feasibility_v1.md`；可行性/设计判断。
+- Reference 轴迁移复盘：`reports/reference_axis_transfer_reassessment_literature_review_v1.md`。
+- Card Axis 跨领域问题综述：`reports/card_axis_cross_domain_problem_solving_review_v1.md`。
+- 局部轴向证据聚合设计：`reports/card_axis_local_axial_evidence_aggregation_design_v1.md`。
+- OBB 信息利用综述：`reports/card_axis_obb_information_utilization_review_v1.md`。
+- 研究机会综合：`reports/card_axis_research_opportunity_synthesis_v1.md`。
 
 ### 5.3 不纳入本轮实验索引的文件
 

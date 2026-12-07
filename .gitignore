@@ -36,3 +36,8 @@ local/
 *.nii.gz
 *.png
 experiments/**/case_level/
+
+# Public reproduction code is tracked; generated outputs are not.
+public_repro/**/figures/
+public_repro/**/logs/
+public_repro/**/outputs/
