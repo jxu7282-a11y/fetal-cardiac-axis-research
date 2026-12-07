@@ -278,6 +278,10 @@ class nnUNetTrainer_MeasurementAware(nnUNetTrainer):
         that the deployed path is still reachable from the trained network.
         """
         import numpy as np
+        import sys
+        src = os.path.join(ROOT, "src")
+        if src not in sys.path:
+            sys.path.insert(0, src)
         from cardiac_axis.masks import axes_from_mask
 
         hard = torch.argmax(logits.detach().float(), dim=1).cpu().numpy()
