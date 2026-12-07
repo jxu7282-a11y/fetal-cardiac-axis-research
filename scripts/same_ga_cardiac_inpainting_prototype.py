@@ -477,8 +477,8 @@ def _pick_pairs(cases: list[Case], fold: int, n_pairs: int, mode: str) -> tuple[
     if len(candidates) < 2:
         return [], []
     rng = np.random.default_rng(DEFAULT_SEED + fold)
-    if len(candidates) > 40:
-        idx = rng.choice(len(candidates), size=40, replace=False)
+    if len(candidates) > 24:
+        idx = rng.choice(len(candidates), size=24, replace=False)
         candidates = [candidates[i] for i in sorted(idx)]
     chosen = []
     failures = []
@@ -494,6 +494,8 @@ def _pick_pairs(cases: list[Case], fold: int, n_pairs: int, mode: str) -> tuple[
         hosts = list(rng.permutation(hosts))
         for host in hosts:
             tried_pairs += 1
+            if tried_pairs % 10 == 0:
+                print(f"  fold {fold} mode={mode}: tried={tried_pairs} accepted={len(chosen)}", flush=True)
             attempt, payload = _try_pair(donor, host, fold, mode)
             if attempt is not None:
                 chosen.append((donor, host, attempt, payload))
