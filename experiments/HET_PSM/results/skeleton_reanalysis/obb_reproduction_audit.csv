@@ -1,0 +1,7 @@
+model,split,n_old,n_new,max_card_angle_diff,max_full_angle_diff,n_card_diff_gt_1e-6,n_full_diff_gt_1e-6
+E0,internal,621,621,0.0,0.0,0,0
+E0,external,853,853,0.0,0.0,0,0
+E3,internal,621,621,0.0,3.552713678800501e-15,0,0
+E3,external,853,853,0.0,3.552713678800501e-15,0,0
+HET-PSM,internal,621,621,0.0,0.0,0,0
+HET-PSM,external,853,853,0.0,0.0,0,0

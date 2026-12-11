@@ -1,0 +1,41 @@
+{
+  "created": "2026-12-08",
+  "method": {
+    "name": "frozen Skeleton-mid",
+    "radius_px": 18.78,
+    "spur_rounds": 5,
+    "mid_drop": 0.2,
+    "frozen_function": "local/phase10/card_axis_latent_corridor/analyze_corridor.py:skeleton_directions",
+    "frozen_function_sha256_16": "84d447aecb65a963",
+    "reference_axis": "ID6 centroid -> ID1 centroid (unchanged)",
+    "gt": "local/phase0/fixed_gt_v1.csv",
+    "fold": "local/phase0/fold_v2.csv"
+  },
+  "models": {
+    "E0": {
+      "internal": "/data5/xjx/zaoyun/data/project1/local/nnunet_results/Dataset501_EarlyRetroCardiac/nnUNetTrainer_300Epochs__nnUNetPlans__2d",
+      "external": "/data5/xjx/zaoyun/data/project1/local/phase0/e0_external_pred_ensemble",
+      "existing_internal": "/data5/xjx/zaoyun/data/project1/local/phase0/e0_5fold_all_metrics_cases.csv",
+      "existing_external": "/data5/xjx/zaoyun/data/project1/local/phase0/e0_external_all_metrics_cases.csv"
+    },
+    "E3": {
+      "internal": "/data5/xjx/zaoyun/data/project1/local/e3_encoder_only_transfer/results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_E3EncoderOnly__nnUNetPlans__2d",
+      "external": "/data5/xjx/zaoyun/data/project1/local/e3_encoder_only_transfer/evaluation/external_pred_ensemble",
+      "existing_internal": "/data5/xjx/zaoyun/data/project1/local/e3_encoder_only_transfer/evaluation/internal_case_level_metrics.csv",
+      "existing_external": "/data5/xjx/zaoyun/data/project1/local/e3_encoder_only_transfer/evaluation/external_case_level_metrics.csv"
+    },
+    "HET-PSM": {
+      "internal": "/data5/xjx/zaoyun/data/project1/local/het_psm/early_finetune/results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_HETPSMEarly__nnUNetPlans__2d",
+      "external": "/data5/xjx/zaoyun/data/project1/local/het_psm/evaluation/external_pred_ensemble",
+      "existing_internal": "/data5/xjx/zaoyun/data/project1/local/het_psm/evaluation/internal_case_level_metrics.csv",
+      "existing_external": "/data5/xjx/zaoyun/data/project1/local/het_psm/evaluation/external_case_level_metrics.csv"
+    }
+  },
+  "counts": {
+    "internal_cases": 621,
+    "external_cases": 853,
+    "case_model_rows": 4422,
+    "bootstrap_resamples": 10000,
+    "bootstrap_seed": 42
+  }
+}

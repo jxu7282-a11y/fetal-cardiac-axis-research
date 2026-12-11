@@ -1,4 +1,4 @@
-"""HET-PSM mid-trimester pretraining: HET-PSM U-Net, 10 labels, L_seg + 0.1*L_side."""
+"""HET-PSM mid-trimester pretraining: HET-PSM U-Net, 9 labels, L_seg + 0.1*L_side."""
 from __future__ import annotations
 
 import numpy as np
@@ -14,7 +14,7 @@ from .side_membership import masked_side_bce
 __all__ = ["nnUNetTrainer_HETPSMMid"]
 
 SIDE_WEIGHT = 0.1
-EXPECTED_LABEL_IDS = tuple(range(10))
+EXPECTED_LABEL_IDS = tuple(range(9))
 
 
 def unwrap(net):
@@ -134,8 +134,8 @@ class nnUNetTrainer_HETPSMMid(HETPSMBase):
         ids = sorted(int(v) for v in labels.values())
         if tuple(ids) != EXPECTED_LABEL_IDS:
             raise RuntimeError(
-                f"HET-PSM mid pretraining expects the original 10 class IDs 0-9 "
-                f"with ID8 kept as its own class, got {ids}")
+                f"HET-PSM mid pretraining expects consecutive IDs 0-8 "
+                f"(Dataset507: ID9 encoded as internal ID8), got {ids}")
         super().initialize()
         net = unwrap(self.network)
         self.print_to_log_file(

@@ -1,0 +1,47 @@
+{
+  "log": "/data5/xjx/zaoyun/data/project1/local/het_psm/mid_pretraining/results_nnunet/Dataset503_MidPregnancyCardiac/nnUNetTrainer_HETPSMMid__nnUNetPlansFrom501__2d/fold_all/training_log_2026_11_27_02_43_10.txt",
+  "epochs_parsed": 300,
+  "side_loss_first": 1.4009,
+  "side_loss_last": 0.0009,
+  "side_loss_median": 0.00875,
+  "side_loss_below_0.01_epoch": 50,
+  "side_loss_below_0.001_epoch": 150,
+  "weighted_side_last": 9e-05,
+  "weighted_side_median": 0.0008750000000000001,
+  "side_to_seg_ratio_median": 0.0010239379188820754,
+  "side_to_seg_ratio_last": 0.00010016694490818031,
+  "mid_gt_side_support": {
+    "n_masks": 890,
+    "mean_side_valid_fraction": 0.09221609910770162,
+    "median_side_valid_fraction": 0.09108293985371911,
+    "p05_side_valid_fraction": 0.06477684945729648,
+    "p95_side_valid_fraction": 0.12344694712743864,
+    "min_side_valid_fraction": 0.05041961276680103,
+    "max_side_valid_fraction": 0.1440260735512961,
+    "mean_left_right_pixel_ratio": 1.1027146883549883,
+    "n_with_both_sides": 890,
+    "mean_side_bbox_fraction_h": 0.4343477304162555,
+    "mean_side_bbox_fraction_w": 0.3952556736812837
+  },
+  "center_crop_geometry_sample": {
+    "n_sampled": 120,
+    "mean_valid_fraction_center_crop": 0.10226638687481521,
+    "median_valid_fraction_center_crop": 0.10161248793168659,
+    "mean_bbox_fraction_h": 0.4451724257752527,
+    "mean_bbox_fraction_w": 0.4157148886875495
+  },
+  "code_path_checks": {
+    "left_ids": [
+      1,
+      2
+    ],
+    "right_ids": [
+      3,
+      4
+    ],
+    "side_head_input": "last decoder stage output (final decoder feature, 32 channels)",
+    "side_loss": "L_seg + 0.1 * L_side in mid_trainer._run_train_step",
+    "side_grad_reaches_encoder_by_autograd": true,
+    "early_transfer": "encoder state_dict copied; decoder/seg/side heads not transferred"
+  }
+}

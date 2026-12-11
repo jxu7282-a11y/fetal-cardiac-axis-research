@@ -7,8 +7,9 @@ Status: complete — B1 300/300 epoch, B2 5/5 folds × 300 epochs; formal evalua
 `L_total = L_seg + 0.1·L_side`；随后只把 **encoder** 迁移到早孕期 `Dataset501`（decoder 与 7 个
 分割头全新随机），与无 side 监督的 E3 构成对照。数据/Fold/Plans/GT/几何/评价协议与 E0/E3 完全一致。
 
-结论：Full Angle MAE 数值略优（Internal 3.636、External 3.648），但所有配对 Bootstrap 95% CI 均跨 0，
-**无统计学显著优势**，不能宣称临床测量改善。
+结论：OBB 下 Full Angle MAE 数值略优（Internal 3.636、External 3.648），但所有配对 Bootstrap 95% CI 均跨 0，
+**无统计学显著优势**，不能宣称临床测量改善。后续 Skeleton-mid 离线重评同样未发现 HET-PSM 相对 E3/E0 的稳定优势；
+Skeleton 本身显著改善 Card 单轴与 Full，但属于通用后处理收益。
 
 ## 内容
 | 文件 | 内容 |
@@ -24,6 +25,9 @@ Status: complete — B1 300/300 epoch, B2 5/5 folds × 300 epochs; formal evalua
 | `results/analysis/improvement_worsening_counts.csv` | 逐例改善/恶化 ≥1° |
 | `results/analysis/failure_cases_anonymized.csv` | 测量失败病例（匿名） |
 | `results/analysis/cohort_match_audit.json` | uid 集/GT/NaN 审计 |
+| `het_psm_mechanism_audit.md` | Side 监督/迁移/局部收益的机制审计（区分证实、未证实、无法回答） |
+| `skeleton_reanalysis_report.md` | OBB vs Skeleton-mid 重评价；分数据集、Ne/Po、单轴、年资对照与 CI |
+| `results/skeleton_reanalysis/` | 匿名病例级、分层汇总、配对 Bootstrap、失败清单、OBB 复算审计 |
 | `results/checkpoints_sha256/` | B1+B2 权重 SHA256；plans/splits/GT/fold 哈希 |
 | `*.py`, `tests/` | HET-PSM 网络/side/Loss/迁移代码与 27 项 CPU 单测 |
 

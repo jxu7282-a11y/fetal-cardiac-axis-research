@@ -1,0 +1,4 @@
+case_hash,cohort,class,model,split,prediction_available,valid_pred,pred_ref_reason,pred_ref_axis,skeleton_card_axis,skeleton_available,skel_components,corridor_pixels,skeleton_full_error
+7ef4322c2840bfc2,retrospective,Ne,E3,internal,True,True,missing_id1_or_id6,,83.77185453831851,True,1,890,
+7ef4322c2840bfc2,retrospective,Ne,HET-PSM,internal,True,True,missing_id1_or_id6,,83.94320297039735,True,1,878,
+96f40678c68c7e44,retrospective,Ne,HET-PSM,internal,True,True,id6_to_id1,93.6184274313878,,False,0,0,
