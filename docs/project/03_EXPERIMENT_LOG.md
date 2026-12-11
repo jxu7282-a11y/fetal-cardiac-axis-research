@@ -460,3 +460,38 @@ Multicenter 442例：外部测试； - Prospective 411例：前瞻测试。
 - 与 E 系列及后续实验的一致性：E0 的 `config.json` 明确 `split.source_file = local/phase0/fold_v2.csv`、`random_state=42`；E2 报告明确沿用 E0 原划分；E3 报告明确使用冻结 E0 `fold_v2.csv`（`splits_final.json` 也是 E0 版本）；M1/M1.1 的评价协议明确 folds 为 `fold_v2.csv`；JT 的 `fold_source` 为 E0 冻结 `fold_v2.csv + splits_final.json`；R1 使用 original five folds。
 - 校验：E0 OOF 的 621 个 UID 与 `fold_v2.csv` Retrospective 集合完全一致；各 Fold 计数与历史评价一致；`scripts/47_measurement_aware_mask_feasibility.py` 已增加加载时硬校验。
 - 结论：**后续一律沿用 `fold_v2.csv`，不得切回原始 fold 文件或重新生成划分**，否则会破坏与 E0/E1/E2/E3/M1/M1.1/JT/R1 及本轮所有结果的 OOF 可比性。登记为 D-062。
+
+### 2026-12-08｜Measurement-aware 单网络 Fold 0（DONE，门槛未通过）
+
+- 研究问题：在单一分割网络中训练期加入可微 Card/Reference/Full 测量损失，能否在不改变部署推理路径的前提下改善官方 Full Angle？
+- 设计：`nnUNetTrainer_MeasurementAware`，E0 的 2D PlainConvUNet、Patch 768×768、batch 5、增强、优化器与 DC+CE 损失不变；仅增加训练期 `0.05 * L_measurement`。`network(x)` 仍只输出分割 logits，部署继续走官方 `axes_from_mask` / `evaluate_mask_dir`。Card/Reference 目标来自 `fixed_gt_v1.csv` 的固定人工轴，并随图像与 Mask 同步做旋转/镜像变换。
+- 数据与划分：严格使用 D-062 的 `local/phase0/fold_v2.csv`（SHA256 `88b29820a45fd12715d9c911d3c3b93f9d6569c1c837ea11400e59714409d414`）；Fold 0 训练 496、验证 125，外部 Multicenter/Prospective 853 例未读取。
+- 自检：CPU 单测 16/16 通过；真实 GPU 单 batch 与 2-step smoke 的全部损失有限，测量分支梯度可达；Fold 0 训练 300 epoch、退出码 0，无 OOM。评价脚本在 E0 预测上逐例复现 125/125，误差约 `1e-15`。
+- 结果（`checkpoint_best.pth`，epoch 277，SHA256 `a512b01259f1f4baaf09932126c86e097f84b73fe3115a8dea264a94518b6b53`）：125/125 有效。Full Angle MAE **3.7652° vs E0 3.6394°**，Δ `+0.1257°`，95% CI `[-0.1162,+0.3698]`；Card MAE 3.4006° vs 3.2454°，Δ `+0.1552°` `[-0.0590,+0.3686]`；Reference MAE 2.2808° vs 2.2141°，Δ `+0.0666°` `[-0.0421,+0.1786]`；Mean Dice 0.93681 vs 0.93795，Δ `-0.00115` `[-0.00222,-0.00004]`。ID4/ID5/ID6 Dice 变化为 `-0.0013/+0.0008/-0.0009`。
+- 结论：**预注册 Fold 0 门槛未通过，终止该 measurement-aware 单网络路线，不扩展到 Fold 1–4，也不据此进行模型选择。** 这是单一 Fold 0 结果，不能外推为所有测量约束方法无效。
+- 归档：`experiments/measurement_aware/README.md`；评价脚本 `scripts/49_evaluate_measurement_aware_fold0.py`；病例级结果 `local/measurement_aware/evaluation/fold_0/`（不入 Git）。
+
+### 2026-12-08｜D4 等变几何 Fold 0（DONE，门槛未通过）
+
+- 研究问题：对冻结 E0 checkpoint 做固定 8 个 D4 变换（恒等、90/180/270 旋转、水平/垂直翻转、转置/反对称转置），等权平均反变换后的 softmax 概率，能否在同一单系统内同时改善 Card 与 Reference，并降低官方 Full Angle？
+- 设计与协议：严格使用 D-062 的 `local/phase0/fold_v2.csv`（SHA256 `88b29820a45fd12715d9c911d3c3b93f9d6569c1c837ea11400e59714409d414`），仅 Retrospective Fold 0（125 例）；冻结 `checkpoint_best.pth`、2D、关闭 mirroring TTA、官方 `axes_from_mask` 与 `evaluate_mask_dir`。变换集、等权和评价入口在运行前固定，未按病例选择模型，未读取 Multicenter/Prospective。
+- 自检：8 个变换及其逆变换在建 4D 张量上逐元素互逆；合成直线角度变换测试全部通过；125/125 输出完整。
+- 结果（严格配对口径）：D4 Full `3.735°` vs 同一 124 例冻结 E0 `3.616°`（Δ `+0.119°`，95% CI `[-0.087,+0.320]`）；Card 125 对 `3.366°` vs `3.245°`（Δ `+0.121°`，95% CI `[-0.079,+0.309]`）；Reference 124 对 `2.259°` vs `2.231°`（Δ `+0.029°`，95% CI `[-0.038,+0.094]`）；Mean Dice 125 对 0.93727 vs 0.93795。冻结 E0 的 125 例全量均值为 Full `3.639°`、Ref `2.214°`，与 124 例 D4 均值不可直接相减。125 例均有预测 Mask，其中 1 例 D4 后 ID1 缺失（ID1 Dice 0.0、ID6 Dice 0.900、测量原因 `missing_id1_or_id6`），使 Full/Ref 有效测量为 124 例；该例保留在 125 例 Mask 评价中，未剔除。相对同一协议恒等重推理的 124 对 Full/Ref 与 125 对 Card，D4 Full `-0.221°`、Card `-0.169°`、Ref `+0.093°`，仍不满足双轴同时改善。
+- 结论：**门槛未通过，D4 等权概率集成终止；不运行其余四折，不读取外部队列，不调变换集/权重/阈值。** 该结论仅针对当前冻结 checkpoint、固定 D4 集合与等权概率平均，不判定所有等变方法无效。
+- 归档：`reports/d4_equivariant_geometry_fold0_v1.md`；方案 `experiments/D4_equivariant_geometry/README.md`；脚本 `experiments/D4_equivariant_geometry/run_d4_fold0.py`；病例级结果 `local/D4_equivariant_geometry/fold_0/`（不入 Git）。
+
+### 2026-12-09 至 2026-12-11｜中孕迁移合并、Reference 失败审计、M3 与 Multi-scale 归档索引（DONE）
+
+- 说明：以下为 2026-12-09 至 2026-12-11 已完成实验的**结果索引**，详细数值、分母与限制以对应报告为准；本节不重复报告内全部表格。
+- E1-Merged 890 数据集与训练预检/训练：`reports/e1_merged_890_dataset_preflight_v1.md`、`reports/e1_merged_training_preflight_v1.md`、`reports/e1_merged_training_report_v1.md`；标签编码/合并在 `reports/mid_thorax_label_encoding_preflight_v1.md`、`reports/mid_thorax_label_merge_preflight_v1.md`，编解码脚本 `scripts/mid_label_id_codec.py`。
+- E3-Merged / HET-Merged 训练与逐例评价：`reports/e3_het_merged_training_report_v1.md`；HET-PSM side 监督机制：`reports/het_psm_side_loss_audit_v1.md`、`reports/het_psm_encoder_gradient_attribution_v1.md`；实验归档 `experiments/HET_PSM/`（`het_psm_mechanism_audit.md`、`skeleton_reanalysis_report.md`、`results/`、`scripts/`）。
+- Fixed Skeleton-mid 统一重评（内部 621 / 外部 853；OBB vs Skeleton；医生年资对照）：`reports/merged_skeleton_mid_reevaluation_v1.md`。
+- Reference 失败病例统计与可视化审计：`reports/reference_axis_failure_case_audit_v1.md`、`reports/reference_failure_visual_audit_v1.md`。
+- Card / Reference 轴向差距归因与 Ne/Po 医生分层：`reports/card_reference_axis_gap_attribution_v1.md`。
+- 中孕迁移远距离 ID1/ID6 假阳性机制审计（V1 审计 + V2 机制验证）：`reports/midgestation_migration_remote_fp_audit_v1.md`、`reports/midgestation_migration_remote_fp_mechanism_v2.md`；早孕 ID6 定位/场级/门控/异常检测链：`reports/early_thorax_ID6_localization_audit_v1.md`、`reports/early_thorax_ID6_F0_field_audit_v1.md`、`reports/early_thorax_ID6_F1_anomaly_detection_v1.md`、`reports/early_thorax_ID6_G1_feasibility_v1.md`；脚本 `scripts/41_id6_g1_component_gate.py`、`scripts/43_id6_f1_anomaly_detection.py`。
+- CA-1 基于 ID4+ID5 心脏锚点的 ID1/ID6 连通域选择 Pilot：`reports/cardiac_anchor_component_selection_pilot_v1.md`；脚本 `scripts/50_cardiac_anchor_component_selection.py`。
+- HET-Merged + M3 + Multi-scale 联合评价、参数/文献审计、独立审计与失败归因：`reports/het_m3_multiscale_vs_high_senior_v1.md`、`reports/het_m3_multiscale_report_audit_v1.md`、`reports/het_m3_multiscale_failure_analysis_v1.md`；联合评价脚本 `scripts/51_het_m3_multiscale_joint_eval.py`。核心结论仍为：M3 修复多中心极端 Reference 失败，Multi-scale 在 M3 上无稳定增量，整体仍略差于高年资医生平均。
+- 早孕困难负样本挖掘可行性审计：`reports/early_pregnancy_hard_negative_feasibility_v1.md`。
+- R1 选择性解剖监督：`reports/r1_selective_supervision_report_v1.md`（实验归档 `experiments/R1_selective_supervision/`）。
+- JT 正式初始化与 Fold 0 启动脚本更新（根 `scripts/20–25`，对应实验归档 `experiments/JT/scripts/`）：`scripts/20_smoke_jt_c.py` … `scripts/25_train_jt_j_balanced_fold0.sh`。
+- Same-GA 心脏 inpainting 原型：`reports/same_ga_cardiac_inpainting_prototype_v1.md`；脚本 `scripts/same_ga_cardiac_inpainting_prototype.py`。

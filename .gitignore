@@ -41,3 +41,6 @@ experiments/**/case_level/
 public_repro/**/figures/
 public_repro/**/logs/
 public_repro/**/outputs/
+
+# Patient-level skeleton reanalysis table stays local; summary/paired CSVs are tracked
+experiments/HET_PSM/results/skeleton_reanalysis/case_level_anonymized.csv
