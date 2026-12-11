@@ -47,7 +47,6 @@ and report the measured ID6/Reference drift explicitly.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import math
 import os
 import sys
@@ -70,11 +69,11 @@ N_PAIRS = 24
 ROI_MARGIN = 8
 SCALE_GRID = np.arange(0.55, 1.101, 0.01, dtype=np.float32)
 MIN_KEEP_FRAC = 0.98
-TRANSLATION_OFFSETS = (0, -6, 6, -3, 3)
+TRANSLATION_OFFSETS = (0, -4, 4)
+ROTATION_CANDIDATES = (0.0, -5.0, 5.0, -10.0, 10.0)
 MIN_DICE = 0.70
 MIN_CARD_DELTA = 1.0  # degrees; a composite that barely changes Card is not informative
-CONTACT_COLS = 4
-TILE_W, TILE_H = 560, 320
+TILE_W, TILE_H = 420, 420
 
 LABEL_PALETTE = np.array(
     [
@@ -132,11 +131,6 @@ class Attempt:
     host_full_angle: float
     donor_full_angle: float
     synthetic_full_angle: float
-
-
-def _seed_from(text: str, seed: int) -> int:
-    h = hashlib.sha256(f"{seed}:{text}".encode("utf-8")).digest()
-    return int.from_bytes(h[:8], "little")
 
 
 def _fused_heart(mask: np.ndarray) -> np.ndarray:
@@ -223,64 +217,82 @@ def _warp_donor(donor: Case, host: Case, M: np.ndarray) -> tuple[np.ndarray, np.
     h, w = host.image_hw
     dmask = cv2.warpAffine(donor.mask, M, (w, h), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
     dimage = cv2.warpAffine(donor.image, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0))
+    # The donor contributes only its heart texture. Warping the full donor frame
+    # would bring unrelated anatomy and black borders into the host.
+    heart = (dmask == 4) | (dmask == 5)
+    dimage = dimage.copy()
+    dimage[~heart] = 0
     return dmask.astype(np.int32, copy=False), dimage
 
 
-def _local_fill(host_image: np.ndarray, host_mask: np.ndarray, roi: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Estimate a local median/inpaint background in the host heart ROI."""
-    roi_bool = roi.astype(bool)
-    bg_candidates = (~roi_bool) & (host_mask == 6)
-    if bg_candidates.sum() < 200:
-        bg_candidates = ~roi_bool
-    vals = host_image[bg_candidates]
-    local_median = np.median(vals, axis=0) if len(vals) else np.array([0.0, 0.0, 0.0])
+def _local_fill(host_image: np.ndarray, host_mask: np.ndarray, remove_mask: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Fill only the removed host heart footprint with local environment.
+
+    The surrounding host image is preserved byte-for-byte, including anatomy
+    outside the old heart. The fill is estimated from a narrow annulus of host
+    ID6 texture; no visual donor texture is synthesized here.
+    """
+    remove = remove_mask.astype(bool)
+    if not remove.any():
+        return host_image.copy(), np.ones(host_image.shape[:2], np.float32), np.empty((0, 3))
+    ring = cv2.dilate(remove.astype(np.uint8), np.ones((17, 17), np.uint8)).astype(bool) & ~remove
+    ring &= host_mask == 6
+    if ring.sum() < 200:
+        ring = cv2.dilate(remove.astype(np.uint8), np.ones((17, 17), np.uint8)).astype(bool) & ~remove
+    vals = host_image[ring]
+    local_median = np.median(vals, axis=0) if len(vals) else np.array([0.0, 0.0, 0.0], dtype=np.float64)
     local_std = np.std(vals, axis=0) if len(vals) else np.array([1.0, 1.0, 1.0])
     local_std = np.maximum(local_std, 1.0)
 
-    # Coarse inpaint is only used to estimate a smooth base; its texture is not
-    # copied as a visual substitute for real donor texture.
     removed = host_image.copy()
-    fill_mask = roi_bool.astype(np.uint8) * 255
-    removed = cv2.inpaint(removed, fill_mask, 7, cv2.INPAINT_TELEA)
+    removed = cv2.inpaint(removed, remove.astype(np.uint8) * 255, 7, cv2.INPAINT_TELEA)
+    # Bounded deterministic noise, only inside the removed footprint.
     noise = np.random.default_rng(0).normal(0.0, 1.0, host_image.shape).astype(np.float32)
     noise = noise * (local_std.reshape(1, 1, 3) * 0.03)
-    base = removed.astype(np.float32) + noise
-    base = np.clip(base, 0, 255)
-    # Distance transform blend weight: 1 in ROI interior, taper 4 px at ROI border.
-    dist_in = cv2.distanceTransform(roi, cv2.DIST_L2, 5)
+    base = removed.astype(np.float32) + noise * remove[..., None]
+    base[~remove] = host_image[~remove]
+    base = np.clip(base, 0, 255).astype(np.uint8)
+
+    # Feather the donor seam only within a few pixels of the removed footprint.
+    dist_in = cv2.distanceTransform(remove.astype(np.uint8), cv2.DIST_L2, 5)
     blend = np.clip(dist_in / 4.0, 0.0, 1.0)[..., None]
-    return base.astype(np.uint8), blend.astype(np.float32), local_median
+    blend[~remove] = 0.0
+    return base, blend.astype(np.float32), local_median
 
 
 def _compose(donor: Case, host: Case, M: np.ndarray, roi: np.ndarray, mode: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     dmask, dimage = _warp_donor(donor, host, M)
     dh = (dmask == 4) | (dmask == 5)
-    base, blend, _ = _local_fill(host.image, host.mask, roi)
-
-    # Remove the host heart first. The old heart pixels become local background
-    # unless the transformed donor explicitly writes there.
     host_heart = _fused_heart(host.mask).astype(bool)
-    out_mask = host.mask.copy()
-    out_mask[host_heart] = 0
+    # Only the old host heart footprint is removed. If the donor extends beyond
+    # it in conditional mode, those extra pixels are made writable by the
+    # caller's ROI check, but the host image there is still preserved outside
+    # the old-heart footprint.
+    remove = host_heart if mode == "strict" else (host_heart | (dh & ~host_heart))
+    base, blend, _ = _local_fill(host.image, host.mask, remove)
 
-    donor_soft = dh.astype(np.float32)
-    donor_alpha = cv2.GaussianBlur(donor_soft, (5, 5), 0)
-    donor_alpha = np.clip(donor_alpha, 0.0, 1.0) * blend[..., 0]
+    out_mask = host.mask.copy()
+    out_mask[remove & ~dh] = 6
+
+    # Hard donor-heart mask with a narrow 2-px feather at the outer seam.
+    inner = cv2.erode(dh.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+    donor_alpha = cv2.GaussianBlur(inner.astype(np.float32), (5, 5), 0)
+    donor_alpha = np.clip(donor_alpha, 0.0, 1.0)
+    donor_alpha[~remove] = 0.0
     donor_alpha = donor_alpha[..., None]
 
     out_image = base.astype(np.float32) * (1.0 - donor_alpha) + dimage.astype(np.float32) * donor_alpha
-    # Preserve real donor pixels in the heart interior; only the seam is blended.
     out_image[dh] = dimage[dh]
+    # Inside the host thorax ROI the donor heart is inset; preserve the host
+    # image outside the ROI byte-for-byte.
+    out_image[~remove] = host.image[~remove]
+    # Also preserve host pixels outside the heart write where the donor leaves
+    # a gap in the old-heart footprint: the inpaint is restricted to that gap.
     out_image = np.clip(out_image, 0, 255).astype(np.uint8)
 
-    # Only the transformed donor heart labels may be written. All other host
-    # labels (ID1/2/3, and ID6 in strict mode) stay byte-identical.
     heart_region = dh & (roi > 0)
     out_mask[heart_region] = dmask[heart_region]
     if mode == "conditional":
-        # Donor heart may extend beyond the original-host-heart ROI over host
-        # ID6; the caller still verifies that ID1/2/3 are untouched and reports
-        # the resulting ID6/Reference change.
         out_mask[dh] = dmask[dh]
     out_mask[(out_mask < 0) | (out_mask > 6)] = 0
     return out_image, out_mask, dmask, dh, donor_alpha[..., 0]
@@ -311,70 +323,70 @@ def _try_pair(donor: Case, host: Case, fold: int, mode: str) -> tuple[Attempt | 
     if host6 is None:
         return None, None
     best = None
-    rotation = _wrap_axis_delta(host.obb_angle - donor.obb_angle)
-    for scale in _candidate_scales(donor, host):
-        for ox in TRANSLATION_OFFSETS:
-            for oy in TRANSLATION_OFFSETS:
-                M = _affine(donor, host, scale, rotation)
-                M[0, 2] += float(ox)
-                M[1, 2] += float(oy)
-                dmask, _ = _warp_donor(donor, host, M)
-                dh = (dmask == 4) | (dmask == 5)
-                total = int(dh.sum())
-                if total == 0:
-                    continue
-                if int((dh & np.isin(host.mask, [1, 2, 3])).sum()) > 0:
-                    continue
-                # In strict mode the donor may occupy only background or the
-                # host's original heart pixels. ID6 is never writable.
-                if mode == "strict":
-                    writable = host_heart | (host.mask == 0)
-                    if int((dh & ~writable).sum()) > 0:
+    for rotation in ROTATION_CANDIDATES:
+        for scale in _candidate_scales(donor, host):
+            for ox in TRANSLATION_OFFSETS:
+                for oy in TRANSLATION_OFFSETS:
+                    M = _affine(donor, host, scale, rotation)
+                    M[0, 2] += float(ox)
+                    M[1, 2] += float(oy)
+                    dmask, _ = _warp_donor(donor, host, M)
+                    dh = (dmask == 4) | (dmask == 5)
+                    total = int(dh.sum())
+                    if total == 0:
                         continue
-                else:
-                    if int((dh & (host_roi == 0)).sum()) > 0:
+                    if int((dh & np.isin(host.mask, [1, 2, 3])).sum()) > 0:
                         continue
-                permitted = writable if mode == "strict" else (host_roi > 0)
-                keep = float((dh & permitted).sum()) / total
-                if keep < MIN_KEEP_FRAC:
-                    continue
-                inter = int((dh & host_heart).sum())
-                dice = float(2.0 * inter / max(1, int(dh.sum()) + int(host_heart.sum())))
-                if dice < MIN_DICE:
-                    continue
-                trial = host.mask.copy()
-                trial[host_heart] = 0
-                trial[dh] = dmask[dh]
-                if not all(np.array_equal(trial == lid, host.mask == lid) for lid in (1, 2, 3)):
-                    continue
-                if mode == "strict" and not np.array_equal(trial == 6, host.mask == 6):
-                    continue
-                syn = axes_from_mask(trial)
-                if not (np.isfinite(syn["card_axis"]) and np.isfinite(syn["ref_axis"])):
-                    continue
-                ref_delta = abs((syn["ref_axis"] - host.axes["ref_axis"] + 90) % 180 - 90)
-                if mode == "strict" and ref_delta > 1e-12:
-                    continue
-                trial6 = largest_component(trial == 6)
-                if trial6 is None:
-                    continue
-                region6_change = int(np.abs((trial == 6).astype(np.int8) - (host.mask == 6).astype(np.int8)).sum())
-                card_delta = abs((syn["card_axis"] - host.axes["card_axis"] + 90) % 180 - 90)
-                if card_delta < MIN_CARD_DELTA:
-                    continue
-                full_delta = abs(
-                    acute_angle_between_lines(syn["card_axis"], syn["ref_axis"])
-                    - acute_angle_between_lines(host.axes["card_axis"], host.axes["ref_axis"])
-                )
-                score = (scale, keep, -region6_change)
-                if best is None or score > best[0]:
-                    best = (score, {
-                        "scale": scale, "rotation": rotation, "keep": keep,
-                        "dice": dice, "card_delta": card_delta,
-                        "full_delta": full_delta, "ref_delta": ref_delta,
-                        "region6_change": region6_change, "M": M,
-                        "donor_pixels": total,
-                    })
+                    # In strict mode the donor may occupy only background or the
+                    # host's original heart pixels. ID6 is never writable.
+                    if mode == "strict":
+                        writable = host_heart | (host.mask == 0)
+                        if int((dh & ~writable).sum()) > 0:
+                            continue
+                    else:
+                        if int((dh & (host_roi == 0)).sum()) > 0:
+                            continue
+                    permitted = writable if mode == "strict" else (host_roi > 0)
+                    keep = float((dh & permitted).sum()) / total
+                    if keep < MIN_KEEP_FRAC:
+                        continue
+                    inter = int((dh & host_heart).sum())
+                    dice = float(2.0 * inter / max(1, int(dh.sum()) + int(host_heart.sum())))
+                    if dice < MIN_DICE:
+                        continue
+                    trial = host.mask.copy()
+                    trial[host_heart] = 6
+                    trial[dh] = dmask[dh]
+                    if not all(np.array_equal(trial == lid, host.mask == lid) for lid in (1, 2, 3)):
+                        continue
+                    if mode == "strict" and not np.array_equal(trial == 6, host.mask == 6):
+                        continue
+                    syn = axes_from_mask(trial)
+                    if not (np.isfinite(syn["card_axis"]) and np.isfinite(syn["ref_axis"])):
+                        continue
+                    ref_delta = abs((syn["ref_axis"] - host.axes["ref_axis"] + 90) % 180 - 90)
+                    if mode == "strict" and ref_delta > 1e-12:
+                        continue
+                    trial6 = largest_component(trial == 6)
+                    if trial6 is None:
+                        continue
+                    region6_change = int(np.abs((trial == 6).astype(np.int8) - (host.mask == 6).astype(np.int8)).sum())
+                    card_delta = abs((syn["card_axis"] - host.axes["card_axis"] + 90) % 180 - 90)
+                    if card_delta < MIN_CARD_DELTA:
+                        continue
+                    full_delta = abs(
+                        acute_angle_between_lines(syn["card_axis"], syn["ref_axis"])
+                        - acute_angle_between_lines(host.axes["card_axis"], host.axes["ref_axis"])
+                    )
+                    score = (scale, keep, -region6_change)
+                    if best is None or score > best[0]:
+                        best = (score, {
+                            "scale": scale, "rotation": rotation, "keep": keep,
+                            "dice": dice, "card_delta": card_delta,
+                            "full_delta": full_delta, "ref_delta": ref_delta,
+                            "region6_change": region6_change, "M": M,
+                            "donor_pixels": total,
+                        })
     if best is None:
         return None, None
     b = best[1]
@@ -407,12 +419,12 @@ def _try_pair(donor: Case, host: Case, fold: int, mode: str) -> tuple[Attempt | 
     return attempt, (out_image, out_mask, syn)
 
 
-def _draw_axis_overlay(image: np.ndarray, mask: np.ndarray, axes: dict, title: str) -> np.ndarray:
+def _draw_axis_overlay(image: np.ndarray, mask: np.ndarray, axes: dict, title: str, filled: bool = False) -> np.ndarray:
     vis = image.copy()
-    # Color the mask as translucent overlay using label palette.
-    color = LABEL_PALETTE[np.clip(mask, 0, 6)]
-    vis = cv2.addWeighted(vis, 0.72, color, 0.28, 0)
-    for k in range(1, 7):
+    if filled:
+        color = LABEL_PALETTE[np.clip(mask, 0, 6)]
+        vis = cv2.addWeighted(vis, 0.72, color, 0.28, 0)
+    for k in (1, 2, 3, 4, 5, 6):
         cnts, _ = cv2.findContours((mask == k).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         cv2.drawContours(vis, cnts, -1, LABEL_PALETTE[k].tolist(), 1)
     # Draw axes through the centroids of the host Reference structures and heart.
@@ -444,9 +456,9 @@ def _draw_axis_overlay(image: np.ndarray, mask: np.ndarray, axes: dict, title: s
     return vis
 
 
-def _tile(image: np.ndarray, title: str, mask: np.ndarray | None = None, axes: dict | None = None) -> np.ndarray:
+def _tile(image: np.ndarray, title: str, mask: np.ndarray | None = None, axes: dict | None = None, filled: bool = False) -> np.ndarray:
     if mask is not None and axes is not None:
-        vis = _draw_axis_overlay(image, mask, axes, title)
+        vis = _draw_axis_overlay(image, mask, axes, title, filled=filled)
     else:
         vis = image.copy()
         cv2.putText(vis, title, (6, vis.shape[0] - 8), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (255, 255, 255), 1, cv2.LINE_AA)
@@ -460,13 +472,12 @@ def _make_contact_sheet(results: list[dict]) -> np.ndarray:
         donor_tile = donor.image.copy()
         dh = _fused_heart(donor.mask).astype(bool)
         donor_tile[dh] = (0.65 * donor_tile[dh] + 0.35 * np.array([255, 80, 80])).astype(np.uint8)
+        a = r["attempt"]
         items = [
-            _tile(host.image, f"Host {i+1:02d}"),
-            _tile(host.image, f"Host mask {i+1:02d}", host.mask, host.axes),
-            _tile(donor_tile, f"Donor {i+1:02d}"),
-            _tile(r["out_image"], f"Composite {i+1:02d}"),
-            _tile(r["out_image"], f"Composite mask {i+1:02d}", r["out_mask"], r["syn_axes"]),
-            _tile(r["out_image"], f"Axes {i+1:02d}", r["out_mask"], r["syn_axes"]),
+            _tile(host.image, f"{i+1:02d} Host"),
+            _tile(donor_tile, f"{i+1:02d} Donor"),
+            _tile(r["out_image"], f"{i+1:02d} Composite"),
+            _tile(r["out_image"], f"{i+1:02d} Axes  Card {a.synthetic_card_axis:.1f}  Full {a.synthetic_full_angle:.1f}", r["out_mask"], r["syn_axes"]),
         ]
         rows.append(np.hstack(items))
     return np.vstack(rows)
@@ -612,12 +623,22 @@ def main() -> int:
           f"strict_ref_exact={strict_exact} id6_byte_identical={id6_exact}")
     print(f"pair_search_failures={len(failures)} load_failures={len(load_failures)}")
     print("SUMMARY", _summary_line(attempts))
-    print("uid,fold,mode,donor,host,scale,rotation,keep,card_dice,card_delta,full_delta,ref_delta,id6_changed")
+    heavy_seam = sum(
+        a.id6_changed_pixels > 0.20 * max(1, int((r["host"].mask == 6).sum()))
+        for a, r in zip(attempts, results)
+    )
+    severe_geometry = sum(a.card_delta_deg > 45.0 or a.full_delta_deg > 20.0 for a in attempts)
+    print(f"quant_proxy_severe_seam={heavy_seam} quant_proxy_severe_geometry={severe_geometry}")
+    print("host,donor,mode,scale,rotation,keep,card_dice,card_delta,full_delta,ref_delta,id6_changed,"
+          "host_card,donor_card,syn_card,host_ref,syn_ref,host_full,donor_full,syn_full")
     for a in attempts:
         print(
-            f"{a.host_uid},{a.fold},{a.mode},{a.donor_uid},{a.host_uid},{a.scale:.4f},"
-            f"{a.rotation_deg:.3f},{a.keep_frac:.4f},{a.card_dice:.4f},"
-            f"{a.card_delta_deg:.4f},{a.full_delta_deg:.4f},{a.ref_delta_deg:.4f},{a.id6_changed_pixels}"
+            f"{a.host_uid},{a.donor_uid},{a.mode},{a.scale:.4f},{a.rotation_deg:.3f},"
+            f"{a.keep_frac:.4f},{a.card_dice:.4f},{a.card_delta_deg:.4f},"
+            f"{a.full_delta_deg:.4f},{a.ref_delta_deg:.4f},{a.id6_changed_pixels},"
+            f"{a.host_card_axis:.3f},{a.donor_card_axis:.3f},{a.synthetic_card_axis:.3f},"
+            f"{a.host_ref_axis:.3f},{a.synthetic_ref_axis:.3f},"
+            f"{a.host_full_angle:.3f},{a.donor_full_angle:.3f},{a.synthetic_full_angle:.3f}"
         )
     return 0
 
