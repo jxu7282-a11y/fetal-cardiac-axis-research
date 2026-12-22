@@ -44,3 +44,12 @@ public_repro/**/outputs/
 
 # Patient-level skeleton reanalysis table stays local; summary/paired CSVs are tracked
 experiments/HET_PSM/results/skeleton_reanalysis/case_level_anonymized.csv
+
+# Case-level audit tables with real UIDs/names must stay in local/
+reports/*_case_level.csv
+reports/*_case_list*.csv
+
+# Any CSV whose header exposes raw identifiers must stay local
+**/*_uid*.csv
+**/*_case_id*.csv
+**/*_patient*.csv

@@ -480,6 +480,16 @@ Multicenter 442例：外部测试； - Prospective 411例：前瞻测试。
 - 结论：**门槛未通过，D4 等权概率集成终止；不运行其余四折，不读取外部队列，不调变换集/权重/阈值。** 该结论仅针对当前冻结 checkpoint、固定 D4 集合与等权概率平均，不判定所有等变方法无效。
 - 归档：`reports/d4_equivariant_geometry_fold0_v1.md`；方案 `experiments/D4_equivariant_geometry/README.md`；脚本 `experiments/D4_equivariant_geometry/run_d4_fold0.py`；病例级结果 `local/D4_equivariant_geometry/fold_0/`（不入 Git）。
 
+### 2026-12-09～12-19｜后续归档补充（只登记指针）
+
+以下实验与审计均已完成或按预注册门槛停止。具体数值、分母、置信区间与限制以各报告为准；此处只补实验日志索引，不重算或改写历史指标。新增逐例 UID/姓名表均保留在 `local/`，不进入公开 Git。
+
+- **Card Axis / 跨孕周几何**：M2 `reports/card_axis_cross_gestational_midline_ID9_M2_v1.md`（CONDITIONAL GO，仅有限几何共性）；M1 `reports/midgestation_ID9_septum_geometry_M1_v1.md`（CONDITIONAL GO）；G2-1 `reports/card_axis_midline_TLS_G2_1_mechanism_v1.md`；G2-2A `reports/card_axis_midline_TLS_G2_2A_pairing_geometry_v1.md`；H4 `reports/card_axis_midline_TLS_H4_boundary_direction_v1.md`（NO-GO）；组合式后处理 `reports/card_axis_compositional_postprocessing_audit_v1.md`；固定骨架稳定性 `reports/card_axis_fixed_skeleton_failure_stability_audit_v1.md`；CA-2 `reports/het_largest_component_anchor_pilot_v1.md`。
+- **HET-Merged / Side Loss / Side Head**：S0–S4b 见 `reports/het_merged_sidehead_transfer_*_v1.md`，S4b 为 NO-GO（Fold 0 单折，未扩展五折）；C-2a–C-3d 见 `reports/het_merged_sideloss_stageC*_v1.md`，C-3d 无显著测量收益；ID6 残差头/类别竞争见 `reports/het_merged_id6_*_v1.md`，当前证据不足以直接启动下一轮训练；阶段记录见 `reports/het_merged_*_phase{3,4,5,7,7_1}_v1.md`。
+- **拓扑与类别级审计**：`reports/topology_loss_feasibility_audit_v1.md`（拓扑损失 NO-GO；真实 ID6 孔洞主要来自其他解剖类别）；`reports/early_transfer_per_class_dice_audit_v1.md`；`reports/r1b_reference_axis_category_audit.md`；`reports/r1c_dataset507_reproduction_preflight_v1.md`。
+- **新增实验代码**：`experiments/HET_ID1_CENTROID/`、`experiments/HET_ID6_BOUNDARY/`、`experiments/HET_ID6_RESIDUAL/`、`experiments/HET_MERGED_SIDEHEAD_TRANSFER/`、`experiments/HET_MERGED_SIDE_SENSITIVITY/`；入口脚本 `scripts/51_het_largest_component_anchor_pilot.py`、`scripts/53_train_het_merged_sideloss_sensitivity.sh`、`scripts/55_train_het_merged_sideloss_early_fold0.sh`、`scripts/56_evaluate_het_merged_sideloss_early_fold0.py`、`scripts/57_*`、`scripts/58_*`、`scripts/59_evaluate_het_merged_id6_residual_fold0.py`。
+- **本地逐例文件（不入 Git）**：`local/het_merged_sideloss_sensitivity/C3d_case_level.csv`、`local/phase16/gt_hole_audit/early_gt_hole_case_list_v1.csv`、`local/phase10/card_axis_latent_corridor/ca2_special_case.json`。
+
 ### 2026-12-09 至 2026-12-11｜中孕迁移合并、Reference 失败审计、M3 与 Multi-scale 归档索引（DONE）
 
 - 说明：以下为 2026-12-09 至 2026-12-11 已完成实验的**结果索引**，详细数值、分母与限制以对应报告为准；本节不重复报告内全部表格。
