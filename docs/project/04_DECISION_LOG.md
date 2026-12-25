@@ -111,6 +111,13 @@
 | D-064 | **D4 等变几何 Fold 0 门槛未通过，终止该路线。** 冻结 E0 Fold-0 checkpoint 的 8 个 D4 变换等权概率集成。按严格配对口径：Full 124 对 `3.735°` vs E0 `3.616°`（+0.119°，95% CI [-0.087,+0.320]）；Card 125 对 `3.366°` vs `3.245°`（+0.121°，95% CI [-0.079,+0.309]）；Reference 124 对 `2.259°` vs `2.231°`（+0.029°，95% CI [-0.038,+0.094]）；Mean Dice 125 对 0.93727 vs 0.93795。冻结 E0 的 125 例全量 Full/Ref 均值为 `3.639°/2.214°`，不得与 124 例 D4 均值直接相减。125 例均有预测 Mask；1 例 D4 后 ID1 缺失（ID1 Dice 0.0、ID6 Dice 0.900、原因 `missing_id1_or_id6`），未从 Mask 评价剔除，仅使 Full/Ref 有效测量为 124 例。相对同协议恒等重推理仍为 Full/Card 改善、Reference 恶化。不运行其余四折，不读取外部队列，不调变换集/权重/阈值。该结论仅针对当前 checkpoint、固定 D4 集合和等权概率平均，不判定所有等变方法无效。 | 已确认 / DONE / TERMINATED | 依据 `reports/d4_equivariant_geometry_fold0_v1.md`；方案 `experiments/D4_equivariant_geometry/README.md`；脚本 `experiments/D4_equivariant_geometry/run_d4_fold0.py`；病例级结果 `local/D4_equivariant_geometry/fold_0/`（不入 Git）。 |
 
 
+## 跨孕周胸腔迁移四路线评价决策（2026-12-25）
+
+| ID | 决策 | 状态 | 备注 |
+|---|---|---|---|
+| D-065 | 跨孕周胸腔迁移四路线（Binary/SDF/AWCL/Proto）早孕五折统一评价登记 **DONE**，四条路线**均不优于冻结 E3 基线**，四路线之间不可区分，不再沿这四条路线调参或扩展。外部 853 例 Full Angle MAE：Binary 3.650°、SDF 3.684°、AWCL 3.696°、Proto 3.725°，对照 E3 3.693°、E0 3.739°；内部 621 例：3.614/3.650/3.638/3.700°，对照 E3 3.647°、E0 3.639°。对 E3 的内部与外部主终点配对 Bootstrap 95% CI 全部跨 0（10,000 次、seed 42）。四路线、四队列有效例数均为 621/442/411 全有效，`ref_invalid_N = 0`。外部 Card MAE 相对 E0 有一致但不显著的小幅改善（−0.11 至 −0.16°，p 0.08–0.22）；Multicenter Reference MAE 相对 E0 显著变差（+0.38 至 +0.53°，p 0.007–0.046），属既有中孕迁移代价，不是本四路线新增损伤。该结论只针对当前 `checkpoint_best.pth`、无 TTA、冻结 GT/Fold/几何协议；不判定所有跨孕周迁移方法无效。 | 已确认 / DONE | 依据 `reports/cross_gestational_thorax_four_route_evaluation_v1.md`；脚本 `scripts/72_evaluate_cross_gestational_thorax.py`；产物 `local/cross_gestational_thorax/evaluation/`（不入 Git）；未修改原始数据、GT、Fold、Manifest、checkpoint。 |
+
+
 ## 决策使用规则
 
 1.  已确认决策不得在专题对话中被静默推翻。

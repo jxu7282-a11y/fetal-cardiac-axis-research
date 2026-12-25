@@ -157,6 +157,29 @@ if [ "${1:-all}" = "stage1" ] || [ "${1:-all}" = "all" ]; then
   echo "stage1 complete"
 fi
 
+if [ "${1:-all}" = "pipeline" ]; then
+  require_gpu || exit $?
+  gpus=($(gpu_ids))
+  BIN_CKPT=$MID_OUT/results/Dataset${DATASET_MID}_MidPregnancyCardiac_MergedThorax_Encoded_Dedup890/nnUNetTrainer_CGThoraxBinary__${PLANS_MID}__${CONFIG}/fold_all/checkpoint_final.pth
+  SDF_CKPT=$MID_OUT/results/Dataset${DATASET_MID}_MidPregnancyCardiac_MergedThorax_Encoded_Dedup890/nnUNetTrainer_CGThoraxSDF__${PLANS_MID}__${CONFIG}/fold_all/checkpoint_final.pth
+  AWCL_CKPT=$MID_OUT/results/Dataset${DATASET_MID}_MidPregnancyCardiac_MergedThorax_Encoded_Dedup890/nnUNetTrainer_CGThoraxAWCL__${PLANS_MID}__${CONFIG}/fold_all/checkpoint_final.pth
+  run_mid binary "${gpus[0]}" nnUNetTrainer_CGThoraxBinary & p1=$!
+  run_mid sdf "${gpus[1]:-${gpus[0]}}" nnUNetTrainer_CGThoraxSDF & p2=$!
+  run_mid awcl "${gpus[2]:-${gpus[0]}}" nnUNetTrainer_CGThoraxAWCL & p3=$!
+  wait "$p1" "$p2" "$p3"
+  for c in "$BIN_CKPT" "$SDF_CKPT" "$AWCL_CKPT"; do
+    if [ ! -f "$c" ]; then echo "missing pretraining checkpoint: $c" >&2; exit 2; fi
+  done
+  run_early binary "${gpus[0]}" nnUNetTrainer_CGThoraxEarlyBinary "$BIN_CKPT" & q1=$!
+  run_early sdf "${gpus[1]:-${gpus[0]}}" nnUNetTrainer_CGThoraxEarlySDF "$SDF_CKPT" & q2=$!
+  run_early awcl "${gpus[2]:-${gpus[0]}}" nnUNetTrainer_CGThoraxEarlyAWCL "$AWCL_CKPT" & q3=$!
+  run_early proto "${gpus[3]:-${gpus[0]}}" nnUNetTrainer_CGThoraxProto "$BIN_CKPT" & q4=$!
+  echo "pipeline_stage2_pids binary=$q1 sdf=$q2 awcl=$q3 proto=$q4"
+  wait "$q1" "$q2" "$q3" "$q4"
+  echo "pipeline complete"
+  exit 0
+fi
+
 if [ "${1:-all}" = "stage2" ] || [ "${1:-all}" = "all" ]; then
   require_gpu || exit $?
   gpus=($(gpu_ids))

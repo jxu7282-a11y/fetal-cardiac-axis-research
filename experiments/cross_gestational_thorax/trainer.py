@@ -216,10 +216,11 @@ class _BaseTrainer(nnUNetTrainer):
         self.init_snapshot = os.environ.get(INIT_ENV, "")
         self._awcl_queue = FeatureQueue(capacity=256)
         self._last_aux_stats = {}
+        os.environ["nnUNet_compile"] = "0"
         set_global_determinism(self.seed)
         super().__init__(dict(plans), configuration, fold, dataset_json, device=device)
         self.num_epochs = 300
-        self.save_every = 10**9
+        self.save_every = 5
 
     @staticmethod
     def build_network_architecture(plans_manager, configuration_manager,
@@ -242,6 +243,8 @@ class _BaseTrainer(nnUNetTrainer):
         if not self.is_early:
             from nnunetv2.utilities.label_handling.label_handling import LabelManager
             self.label_manager = LabelManager({"background": 0, "thorax": 1}, None)
+            self.dataset_json = dict(self.dataset_json)
+            self.dataset_json["labels"] = {"background": 0, "thorax": 1}
         self._pending_route = self.route
         super().initialize()
         if not self.is_early:
@@ -273,6 +276,11 @@ class _BaseTrainer(nnUNetTrainer):
         cuda_s = torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None
         try:
             net.attach_aux("proto" if self.route == "proto" else self.route)
+            ref = next(net.parameters())
+            if net.aux == "sdf" and hasattr(net, "sdf_head"):
+                net.sdf_head.to(device=ref.device, dtype=ref.dtype)
+            if net.aux in ("awcl", "proto") and hasattr(net, "proj"):
+                net.proj.to(device=ref.device, dtype=ref.dtype)
         finally:
             random.setstate(py_s); np.random.set_state(np_s); torch.random.set_rng_state(th_s)
             if cuda_s is not None: torch.cuda.set_rng_state_all(cuda_s)
@@ -330,6 +338,15 @@ class _BaseTrainer(nnUNetTrainer):
         }
         if getattr(self, "_init_snapshot_audit", None):
             self._init_audit.update(self._init_snapshot_audit)
+
+    def perform_actual_validation(self, save_probabilities: bool = False):
+        # Output contract for this run: no prediction masks, per-case CSVs,
+        # or intermediate validation directories.  Final evaluation is a
+        # separate downstream task, so skip nnU-Net's automatic validation.
+        self.print_to_log_file(
+            "CGThorax: automatic post-training prediction/validation disabled "
+            "to keep checkpoint-only outputs.")
+        return None
 
     def get_dataloaders(self):
         if self.dataset_class is None:
@@ -455,7 +472,12 @@ class _BaseTrainer(nnUNetTrainer):
                     # downsampling to the 1/16 auxiliary resolution.  This
                     # keeps it spatially synchronized and avoids a full 768x768
                     # CPU EDT per batch.
-                    tgt_small = F.interpolate(tgt.float().unsqueeze(1), size=sf.shape[-2:], mode="nearest")
+                    tgt_f = tgt.float()
+                    if tgt_f.dim() == 3:
+                        tgt_f = tgt_f.unsqueeze(1)
+                    if tgt_f.shape[1] != 1:
+                        tgt_f = tgt_f[:, :1]
+                    tgt_small = F.interpolate(tgt_f, size=sf.shape[-2:], mode="nearest")
                     l_aux = sdf_loss(sf, tgt_small, lam=self.aux_lambda)[0]
             elif self.route == "awcl" and not self.is_early:
                 pf = getattr(net, "last_proj", None)

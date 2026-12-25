@@ -164,7 +164,7 @@ def balanced_contrastive_loss(proj: torch.Tensor, target_mask: torch.Tensor, rng
     pos_sim = (pos_feats @ pos_feats.T) / float(tau)
     neg_sim = (pos_feats @ neg_feats.T) / float(tau)
     self_mask = torch.eye(pos_feats.shape[0], device=z.device, dtype=torch.bool)
-    pos_sim = pos_sim.masked_fill(self_mask, -1e9)
+    pos_sim = pos_sim.masked_fill(self_mask, torch.finfo(pos_sim.dtype).min)
     den = torch.logsumexp(torch.cat([pos_sim, neg_sim], dim=1), dim=1)
     num = torch.logsumexp(pos_sim, dim=1) - torch.log(
         torch.clamp(torch.tensor(pos_feats.shape[0] - 1, device=z.device, dtype=z.dtype), min=1.0))

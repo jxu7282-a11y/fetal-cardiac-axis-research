@@ -505,3 +505,13 @@ Multicenter 442例：外部测试； - Prospective 411例：前瞻测试。
 - R1 选择性解剖监督：`reports/r1_selective_supervision_report_v1.md`（实验归档 `experiments/R1_selective_supervision/`）。
 - JT 正式初始化与 Fold 0 启动脚本更新（根 `scripts/20–25`，对应实验归档 `experiments/JT/scripts/`）：`scripts/20_smoke_jt_c.py` … `scripts/25_train_jt_j_balanced_fold0.sh`。
 - Same-GA 心脏 inpainting 原型：`reports/same_ga_cardiac_inpainting_prototype_v1.md`；脚本 `scripts/same_ga_cardiac_inpainting_prototype.py`。
+
+### 2026-12-25｜跨孕周胸腔迁移四路线早孕五折统一评价（DONE）
+
+- **范围**：Binary / SDF / AWCL / Proto 四路线 × Dataset501 早孕五折（20 个训练任务）已于 2026-12-25 14:42 全部完成；统一推理与评价已于 17:04 完成（`local/cross_gestational_thorax/evaluation/logs/status.txt` 四路线均 `rc=0`）。
+- **协议**：冻结 E3/R1 协议；内部 621 例为各折 `checkpoint_best.pth` OOF，外部 853 例（Multicenter 442 + Prospective 411）为 5 折 `checkpoint_best.pth` ensemble，无 TTA；配对 Bootstrap 10,000 次、seed 42，对照冻结 E0 与 E3。四路线、四队列均无预测缺失与几何失败（`ref_invalid_N = 0`）。
+- **主结果（Full Angle MAE，°）**：内部 621 例 Binary 3.614 / AWCL 3.638 / SDF 3.650 / Proto 3.700（E3 3.647、E0 3.639）；外部 853 例 Binary 3.650 / SDF 3.684 / AWCL 3.696 / Proto 3.725（E3 3.693、E0 3.739）。相对 E3 的内部与外部主终点配对检验 95% CI 全部跨 0。
+- **次要观察**：外部 Card MAE 四路线 2.744–2.795° 一致低于 E0 2.906°（p 0.08–0.22，均不显著）；Multicenter Reference MAE 相对 E0 显著变差（+0.38 至 +0.53°，p 0.007–0.046），与既有 E3 迁移代价一致。分割 Mean Dice 内部 0.9314–0.9320、外部 0.9278–0.9287，路线间差异 ≤0.0009。
+- **结论**：四路线相对 E3 无显著主终点改善，四路线之间不可区分；不建议基于本结果继续调参或扩展路线，后续应回到 Multicenter Reference 失败机制。
+- **归档**：`reports/cross_gestational_thorax_four_route_evaluation_v1.md`；评价脚本 `scripts/72_evaluate_cross_gestational_thorax.py`；产物 `local/cross_gestational_thorax/evaluation/`（不入 Git）。
+- **偏差记录**：`--route all --skip-pred` 在沙箱 CPU 限速下重跑超 50 分钟未产出，已中止；改用四路线各自已完整生成的 `summary.json` 合并重建 `summary_all_routes.json`，未重算或改动任何原评价产物。
