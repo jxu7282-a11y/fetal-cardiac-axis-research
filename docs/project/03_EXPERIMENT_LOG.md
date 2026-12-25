@@ -515,3 +515,14 @@ Multicenter 442例：外部测试； - Prospective 411例：前瞻测试。
 - **结论**：四路线相对 E3 无显著主终点改善，四路线之间不可区分；不建议基于本结果继续调参或扩展路线，后续应回到 Multicenter Reference 失败机制。
 - **归档**：`reports/cross_gestational_thorax_four_route_evaluation_v1.md`；评价脚本 `scripts/72_evaluate_cross_gestational_thorax.py`；产物 `local/cross_gestational_thorax/evaluation/`（不入 Git）。
 - **偏差记录**：`--route all --skip-pred` 在沙箱 CPU 限速下重跑超 50 分钟未产出，已中止；改用四路线各自已完整生成的 `summary.json` 合并重建 `summary_all_routes.json`，未重算或改动任何原评价产物。
+
+### 2026-12-20～12-25｜ID6 专项路线、跨孕周胸腔与 Reference 审计归档索引（只登记指针）
+
+以下报告均已完成并入库，具体数值、分母、置信区间与限制以各报告为准；此处只补索引，不重算或改写历史指标。
+
+- **ID6 拓扑与困难负样本审计**：`reports/ID6_topology_component_audit_v1.md`（GT 多分量=标注噪声，99.99% 面积由最大分量占据；优先解剖上下文引导）；`reports/ID6_hard_negative_literature_dedup_v1.md`（HNBS/FPR/PNE/Global、ID6-ACM、Anatomy A/B/C 全部 NO-GO 的历史去重与失败判定标准）。
+- **ID6-ACM（解剖上下文模块）**：`reports/ID6_anatomy_context_module_design_v1.md`、`reports/ID6_anatomy_context_precheck_v1.md`（CONDITIONAL GO）、`reports/ID6_anatomy_context_fold0_experiment_v1.md`（**NO-GO**：ID6 Dice/Recall 轻微变差，远端 FP 未受抑制）；`reports/ID6_anatomy_parallel_experiments_v1.md`（A/B/C 三路线统一 TTA 评价，**三路线均 NO-GO**）。
+- **ID6-HNFP（四条并行假阳性抑制）**：`reports/ID6_HNFP_parallel_experiments_v1.md`（HNBS/FPR/PNE/Global **四路线均 NO-GO**；冻结 B2 主干、只训 ID6 专项模块无法抑制远端假阳性岛）。
+- **ID6-MSBNP（原型对比+困难负样本）**：`reports/ID6_MSBNP_design_precheck_v1.md`、`reports/ID6_MSBNP_realdata_preflight_v1.md`、`reports/ID6_MSBNP_fold0_config_freeze_v1.md`、`reports/ID6_MSBNP_fold0_experiment_v1.md`、`reports/ID6_MSBNP_fold0_evaluation_v1.md`（**NO-GO**：远端 FP 未降，ID1–ID5 与 ID6 精度系统性削弱）、`reports/ID6_MSBNP_fold0_midpoint_m3_doctor_v1.md`（HET-Merged + Midpoint TLS 在 External 853 仍显著落后 High 医生 +0.5221°、显著优于 Medium/Low；加 M3 后差距缩至 +0.3964° 仍未达 High，Po 仅探索性）；代码 `experiments/HET_ID6_MSBNP/`。
+- **跨孕周胸腔预训练**：`reports/cross_gestational_thoracic_pretraining_history_audit_v1.md`（B2 二分类专项预训练 CONDITIONAL GO；B1 NO-GO 不重复）；`reports/cross_gestational_thorax_parallel_feasibility_v1.md`（四路线并行 CONDITIONAL GO，仅进入实现设计）；`reports/cross_gestational_thorax_recovery_v1.md`、`reports/cross_gestational_thorax_early_adaptation_v1.md`（Binary/AWCL 验证错误修复、四路线五折启动记录）。
+- **Reference / Card 单轴审计**：`reports/doctor_axis_semantic_assignment_audit_v1.md`（TAR 可恢复两条独立线但不带 Card/Reference 语义）；`reports/reference_axis_gt_pred_centroid_analysis_v1.md`（Reference 误差主导项为 B0 几何定义残差，分割质心贡献仅约 +0.07°）；`reports/reference_axis_R4_all_foreground_centroid_v1.md`（通用 Reference 方法 NO-GO）；`reports/reference_axis_M3_history_and_revalidation_v1.md`（M3 收益仅限 HET-Merged + Multicenter，非通用方法）；`reports/reference_axis_retro_audit_v1.md`、`reports/reference_axis_senior_consensus_history_audit_v1.md`（Reference 单轴医生一致性从未计算，历史缺失）；`reports/card_axis_midpoint_trajectory_E0_vs_HET_Merged_v1.md`（Case B：后处理/队列依赖，不支持普遍 Card 优势）。
