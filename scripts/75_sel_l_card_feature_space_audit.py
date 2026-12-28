@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SEL-L Card-oriented feature-space audit (frozen encoders; fold 0/1 only)."""
+"""SEL-L Card-oriented feature-space audit (frozen encoders; folds 0-4)."""
 from __future__ import annotations
 
 import argparse
@@ -53,10 +53,16 @@ HET_CKPT = os.path.join(
 E0R_CKPTS = {
     0: os.path.join(ROOT, "local", "sel_enc_f0", "results_nnunet", "E0R_F0", "Dataset501_EarlyRetroCardiac", "nnUNetTrainer_SELE0R__nnUNetPlans__2d", "fold_0", "checkpoint_best.pth"),
     1: os.path.join(ROOT, "local", "sel_enc_f1", "results_nnunet", "E0R_F1", "Dataset501_EarlyRetroCardiac", "nnUNetTrainer_SELE0R__nnUNetPlans__2d", "fold_1", "checkpoint_best.pth"),
+    2: os.path.join(ROOT, "local", "sel_enc_f2_f4", "results_nnunet", "E0R_F2", "Dataset501_EarlyRetroCardiac", "nnUNetTrainer_SELE0R__nnUNetPlans__2d", "fold_2", "checkpoint_best.pth"),
+    3: os.path.join(ROOT, "local", "sel_enc_f2_f4", "results_nnunet", "E0R_F3", "Dataset501_EarlyRetroCardiac", "nnUNetTrainer_SELE0R__nnUNetPlans__2d", "fold_3", "checkpoint_best.pth"),
+    4: os.path.join(ROOT, "local", "sel_enc_f2_f4", "results_nnunet", "E0R_F4", "Dataset501_EarlyRetroCardiac", "nnUNetTrainer_SELE0R__nnUNetPlans__2d", "fold_4", "checkpoint_best.pth"),
 }
 SELL_CKPTS = {
     0: os.path.join(ROOT, "local", "sel_enc_f0", "results_nnunet", "SELL_F0", "Dataset501_EarlyRetroCardiac", "nnUNetTrainer_SELL__nnUNetPlans__2d", "fold_0", "checkpoint_best.pth"),
     1: os.path.join(ROOT, "local", "sel_enc_f1", "results_nnunet", "SELL_F1", "Dataset501_EarlyRetroCardiac", "nnUNetTrainer_SELL__nnUNetPlans__2d", "fold_1", "checkpoint_best.pth"),
+    2: os.path.join(ROOT, "local", "sel_enc_f2_f4", "results_nnunet", "SELL_F2", "Dataset501_EarlyRetroCardiac", "nnUNetTrainer_SELL__nnUNetPlans__2d", "fold_2", "checkpoint_best.pth"),
+    3: os.path.join(ROOT, "local", "sel_enc_f2_f4", "results_nnunet", "SELL_F3", "Dataset501_EarlyRetroCardiac", "nnUNetTrainer_SELL__nnUNetPlans__2d", "fold_3", "checkpoint_best.pth"),
+    4: os.path.join(ROOT, "local", "sel_enc_f2_f4", "results_nnunet", "SELL_F4", "Dataset501_EarlyRetroCardiac", "nnUNetTrainer_SELL__nnUNetPlans__2d", "fold_4", "checkpoint_best.pth"),
 }
 EXPECTED_SHA = {
     "HET_MERGED": "6ef6e64089a8575a05625623a685c021709730b349e898e1d04a6e8ea01edeb6",
@@ -64,10 +70,18 @@ EXPECTED_SHA = {
     "SELL_F0": "f59b834a6cc7618b4d88d2ddc09a74d4c18091835802d87a4ba45430ba172324",
     "E0R_F1": "b040b992848a872660b75cf9ee92c2c53e6a094fe19bd0bd328a245da0873967",
     "SELL_F1": "74b19cd9ede9d07095332e6df41b84cad8c0470374630b21eb3f46b07ed77064",
+    "E0R_F2": "6b216a9a4e27138da0a3ba7f4adacfe884937435ad0ff518e24e0152a380ec01",
+    "SELL_F2": "511ad306b9dd0645c5eb27e5e89447fc00a760c0f71c5e795580bf8466f63d4c",
+    "E0R_F3": "865440067a9f069c6f7effa9516ae0dfe33e31503cb2a8157b6052e298240050",
+    "SELL_F3": "2c6e8748810db1d209de3c38651b5411371f0a95fa3f7148f8a5e8924866e9fb",
+    "E0R_F4": "faabf075a1e3d06e3a11f010953e906464c64e174152456c855b9ec11bf6a7e5",
+    "SELL_F4": "377301b66a41416a8c566c0d639af443bb54d47b2713e7780561c3c78932173e",
 }
 F0_CASE_LEVEL = os.path.join(ROOT, "local", "sel_enc_f0", "evaluation", "case_level.csv")
 F1_E0_CASE_LEVEL = os.path.join(ROOT, "local", "sel_enc_f1", "evaluation", "E0R_case_level.csv")
 F1_SELL_CASE_LEVEL = os.path.join(ROOT, "local", "sel_enc_f1", "evaluation", "SELL_case_level.csv")
+F2_F4_EVAL = os.path.join(ROOT, "local", "sel_enc_f2_f4", "evaluation")
+FOLDS = (0, 1, 2, 3, 4)
 
 STAGE_CHANNELS = [32, 64, 128, 256, 512, 512, 512, 512]
 STAGE_SLICES = []
@@ -172,13 +186,11 @@ def _arch_from_plans(path: str) -> dict:
 
 def verify_assets(device: str) -> dict:
     checks = {}
-    for name, path, expected in [
-        ("HET_MERGED", HET_CKPT, EXPECTED_SHA["HET_MERGED"]),
-        ("E0R_F0", E0R_CKPTS[0], EXPECTED_SHA["E0R_F0"]),
-        ("SELL_F0", SELL_CKPTS[0], EXPECTED_SHA["SELL_F0"]),
-        ("E0R_F1", E0R_CKPTS[1], EXPECTED_SHA["E0R_F1"]),
-        ("SELL_F1", SELL_CKPTS[1], EXPECTED_SHA["SELL_F1"]),
-    ]:
+    checkpoint_specs = [("HET_MERGED", HET_CKPT, EXPECTED_SHA["HET_MERGED"])]
+    for fold in FOLDS:
+        checkpoint_specs.append((f"E0R_F{fold}", E0R_CKPTS[fold], EXPECTED_SHA[f"E0R_F{fold}"]))
+        checkpoint_specs.append((f"SELL_F{fold}", SELL_CKPTS[fold], EXPECTED_SHA[f"SELL_F{fold}"]))
+    for name, path, expected in checkpoint_specs:
         if not os.path.isfile(path):
             raise FileNotFoundError(f"missing verified checkpoint: {name} {path}")
         actual = sha256_file(path)
@@ -753,10 +765,15 @@ def _load_formal_case_level(fold: int) -> dict:
     if fold == 0:
         df = pd.read_csv(F0_CASE_LEVEL)
         arms = {arm: df[df["arm"] == arm].copy() for arm in ("E0R", "SELL")}
-    else:
+    elif fold == 1:
         arms = {
             "E0R": pd.read_csv(F1_E0_CASE_LEVEL).copy(),
             "SELL": pd.read_csv(F1_SELL_CASE_LEVEL).copy(),
+        }
+    else:
+        arms = {
+            "E0R": pd.read_csv(os.path.join(F2_F4_EVAL, f"E0R_F{fold}_case_level.csv")).copy(),
+            "SELL": pd.read_csv(os.path.join(F2_F4_EVAL, f"SELL_F{fold}_case_level.csv")).copy(),
         }
     out = {}
     for arm, d in arms.items():
@@ -953,10 +970,7 @@ def run_audit(args) -> dict:
 
     with open(EARLY_SPLITS, encoding="utf-8") as fh:
         splits = json.load(fh)
-    fold_splits = {
-        0: (splits[0]["train"], splits[0]["val"]),
-        1: (splits[1]["train"], splits[1]["val"]),
-    }
+    fold_splits = {fold: (splits[fold]["train"], splits[fold]["val"]) for fold in FOLDS}
     label_info = _label_audit()
     print(f"[audit] label audit complete: {label_info['n_cases']} cases", flush=True)
 
@@ -964,7 +978,7 @@ def run_audit(args) -> dict:
     het_encoder = _build_encoder(MID_PLANS, HET_CKPT, 9, device)
     fold_results = {}
     probe_training_info = {}
-    for fold in (0, 1):
+    for fold in FOLDS:
         train_keys, val_keys = fold_splits[fold]
         if args.max_train_cases:
             train_keys = train_keys[: args.max_train_cases]
@@ -996,21 +1010,21 @@ def run_audit(args) -> dict:
             torch.cuda.empty_cache()
 
     # Aggregates and comparisons (fold-specific primary; combined exploratory).
-    fold_probe = {f: fold_results[f]["probe"] for f in (0, 1)}
+    fold_probe = {f: fold_results[f]["probe"] for f in FOLDS}
     fold_cka = {
         f: {"cka": fold_results[f]["cka"], "tokens": fold_results[f]["cka_tokens"]}
-        for f in (0, 1)
+        for f in FOLDS
     }
     probe_combined = _combine_probe_dicts(fold_probe)
     cka_combined, tokens_combined = _combine_cka_dicts(
-        {f: fold_results[f]["cka"] for f in (0, 1)},
-        {f: fold_results[f]["cka_tokens"] for f in (0, 1)},
+        {f: fold_results[f]["cka"] for f in FOLDS},
+        {f: fold_results[f]["cka_tokens"] for f in FOLDS},
     )
 
-    probe_agg = {f"fold{f}": _aggregate_probe(fold_probe[f]) for f in (0, 1)}
+    probe_agg = {f"fold{f}": _aggregate_probe(fold_probe[f]) for f in FOLDS}
     probe_agg["combined"] = _aggregate_probe(probe_combined)
     probe_cmp = {}
-    for f in (0, 1):
+    for f in FOLDS:
         probe_cmp[f"fold{f}"] = {
             "SELL_minus_E0R": _compare_probe(fold_probe[f], "SELL", "E0R"),
             "HET_minus_E0R": _compare_probe(fold_probe[f], "HET", "E0R"),
@@ -1022,29 +1036,20 @@ def run_audit(args) -> dict:
         "SELL_minus_HET": _compare_probe(probe_combined, "SELL", "HET"),
     }
 
-    cka_summary = {
-        "fold0": _aggregate_cka(fold_cka[0]["cka"], fold_cka[0]["tokens"]),
-        "fold1": _aggregate_cka(fold_cka[1]["cka"], fold_cka[1]["tokens"]),
-        "combined": _aggregate_cka(cka_combined, tokens_combined),
-    }
-    cka_diff = {
-        "fold0": _compare_cka(fold_cka[0]["cka"]),
-        "fold1": _compare_cka(fold_cka[1]["cka"]),
-        "combined": _compare_cka(cka_combined),
-    }
+    cka_summary = {f"fold{f}": _aggregate_cka(fold_cka[f]["cka"], fold_cka[f]["tokens"]) for f in FOLDS}
+    cka_summary["combined"] = _aggregate_cka(cka_combined, tokens_combined)
+    cka_diff = {f"fold{f}": _compare_cka(fold_cka[f]["cka"]) for f in FOLDS}
+    cka_diff["combined"] = _compare_cka(cka_combined)
 
-    formal_fold = {f: _load_formal_case_level(f) for f in (0, 1)}
-    formal_combined = _merge_formal([formal_fold[0], formal_fold[1]])
-    card_assoc = {
-        "fold0": _card_association(fold_probe[0], formal_fold[0]),
-        "fold1": _card_association(fold_probe[1], formal_fold[1]),
-        "combined": _card_association(probe_combined, formal_combined),
-    }
+    formal_fold = {f: _load_formal_case_level(f) for f in FOLDS}
+    formal_combined = _merge_formal([formal_fold[f] for f in FOLDS])
+    card_assoc = {f"fold{f}": _card_association(fold_probe[f], formal_fold[f]) for f in FOLDS}
+    card_assoc["combined"] = _card_association(probe_combined, formal_combined)
 
     return {
         "metadata": {
             "audit": "SEL-L Card-oriented feature-space audit v1",
-            "analysis_scope": "exploratory; Fold 0 and Fold 1 only",
+            "analysis_scope": "exploratory; Fold 0-4, with Fold 0/1 previously inspected",
             "bootstrap_n": BOOT_N,
             "bootstrap_seed": BOOT_SEED,
             "grid_stride_px": GRID_STRIDE,
@@ -1068,7 +1073,7 @@ def run_audit(args) -> dict:
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--device", default="cpu", choices=["cpu", "cuda"])
-    p.add_argument("--out", default=os.path.join(ROOT, "local", "sel_l_card_feature_audit", "audit_results.json"))
+    p.add_argument("--out", default=os.path.join(ROOT, "local", "sel_l_card_feature_audit", "audit_results_folds0_4.json"))
     p.add_argument("--max-train-cases", type=int, default=None)
     p.add_argument("--max-val-cases", type=int, default=None)
     return p.parse_args(argv)
