@@ -1,0 +1,161 @@
+{
+  "version": "REF-CARE-v1.0-preflight",
+  "status": "frozen_not_trained",
+  "frozen_date": "2026-12-28",
+  "label_semantics": {
+    "early_dataset": "Dataset501",
+    "early_id1": "thoracic vertebra",
+    "early_id6": "thorax",
+    "modifiable_label": 6,
+    "protected_labels": [1, 2, 3, 4, 5],
+    "mid_internal_id8_is_septum_not_thorax": true
+  },
+  "data_boundaries": {
+    "retrospective_total": 621,
+    "multicenter_external_only": 442,
+    "prospective_external_only": 411,
+    "outer_training_folds": [0, 1, 2, 4],
+    "inner_holdout_fold3": 3,
+    "external_cohorts_forbidden": ["multicenter", "prospective"]
+  },
+  "inner_split": {
+    "group_key": "uid",
+    "stratify_by": ["fold", "class"],
+    "seed": 20261228,
+    "val_fraction": 0.2,
+    "same_case_components_must_share_split": true
+  },
+  "host_baseline": {
+    "name": "HET-Merged",
+    "checkpoint_name": "checkpoint_best.pth",
+    "result_root": "local/het_psm_merged/early_finetune/results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_HETPSMEarly__nnUNetPlans__2d",
+    "checkpoint_sha256": {
+      "fold_0": "dfca8dcc9d72a51eac2373641bdb89e0ff95498c8eddfb317d0475fffddcb36f",
+      "fold_1": "eb6f997b361df7f2aa0e8e56cb086f57abc92facf69ae81e64e1252aa7a5deaa",
+      "fold_2": "c798de1506f46ccea737dbd0a80fdf9b5cd8055ec7a3c5e1ff56b2be8f56d920",
+      "fold_3": "fd8b4b4c716cecd6259ec4f83849578cba0f0768e0e2e33172d2bb85af086c6d",
+      "fold_4": "60fa4d314745d63e50fd32a7eb089b28dcd074f8bc672adf9d29b95c52ac8e7d"
+    },
+    "external_ensemble": "local/evaluation_merged/het_merged/external_pred_ensemble",
+    "external_ensemble_count": 853
+  },
+  "component_extraction": {
+    "connectivity": 8,
+    "crop_channels": 5,
+    "crop_size": 64,
+    "crop_context_fraction": 0.75,
+    "small_component_fraction_of_id6_field": 0.01,
+    "small_component_fraction_evidence": "620/621 training GT cases have exactly one >=1% ID6 component; 1 case has three"
+  },
+  "component_supervision": {
+    "positive_iou": 0.5,
+    "positive_precision": 0.8,
+    "positive_recall": 0.5,
+    "merged_recall_at_least": 0.5,
+    "merged_precision_below": 0.5,
+    "ignore_ambiguous": true,
+    "forbid_gt_fragments_as_blanket_negatives": true
+  },
+  "synthetic_negatives": {
+    "source_policy": "inner_train targets and inner_train same-fold donors only",
+    "inner_val_policy": "validation corruption only: inner_val targets, inner_train same-fold donors",
+    "forbidden_sources": ["fold_3", "multicenter", "prospective"],
+    "modes": ["hard_hijack", "large_near", "small_far"],
+    "train_mode_probabilities": {
+      "hard_hijack": 0.5,
+      "large_near": 0.25,
+      "small_far": 0.25
+    },
+    "area_ratio_to_gt_id6": {
+      "hard_hijack": [1.2, 3.0],
+      "large_near": [1.2, 2.0],
+      "small_far": [0.5, 1.0]
+    },
+    "distance_over_heart_radius": {
+      "hard_hijack": [2.5, null],
+      "large_near": [1.0, 2.0],
+      "small_far": [2.5, null]
+    },
+    "hard_hijack_must_become_largest": true,
+    "blend": "Poisson seamlessClone using ID6 plus narrow neighborhood",
+    "copy_other_label_masks": false,
+    "required_quality_checks": [
+      "zero overlap with GT/pred foreground and anchors",
+      "inside image bounds",
+      "no modification of GT foreground pixels",
+      "area/azimuth/distance coverage",
+      "seam gradient and ring intensity audit"
+    ]
+  },
+  "model": {
+    "class": "ComponentRepairNet",
+    "image_encoder": ["Conv3x3 5->16 GN4", "Conv3x3 16->32 GN8", "Conv3x3 32->48 GN8"],
+    "pooling": ["global_average", "global_max"],
+    "context_mlp": [44, 64, 64],
+    "head": [160, 64, 1],
+    "dropout": 0.1,
+    "parameter_budget_max": 250000,
+    "frozen_or_large_encoder_used": false
+  },
+  "training_plan": {
+    "status": "frozen_not_executed",
+    "optimizer": "AdamW",
+    "learning_rate": 0.0003,
+    "weight_decay": 0.0001,
+    "max_epochs": 60,
+    "batch_size_cases": 8,
+    "seed": 20261228,
+    "synthetic_to_original_ratio": 1.0,
+    "loss": {
+      "component_bce_weight": 1.0,
+      "large_component_rank_weight": 0.5,
+      "ignore_label": -1
+    },
+    "model_selection": {
+      "primary_metric": "inner_val_large_component_top1_accuracy",
+      "direction": "maximize",
+      "tie_breaker": "inner_val_rank_nll_minimize",
+      "early_stopping_patience": 15,
+      "restore_best": true,
+      "inner_val_synthetic_per_case": 1
+    },
+    "inference_decision": {
+      "absolute_score_threshold": null,
+      "rule": "if >=2 ID6 components have >=1% of ID6 field area, keep top-1 scored large component and all small components",
+      "single_large_component_action": "no-op",
+      "invalid_score_action": "no-op_fail_closed"
+    },
+    "stop_conditions": {
+      "before_training": [
+        "NO-GO if the hard-hijack synthetic audit has zero successful cases in the four training folds",
+        "NO-GO if component supervision contains no large background negatives and synthetic hard negatives cannot supply them",
+        "NO-GO if same-fold donor geometry cannot support the frozen area, distance and no-overlap constraints"
+      ],
+      "during_training": [
+        "stop if inner-validation large-component top-1 accuracy does not exceed the area-only baseline",
+        "stop if any protected label, GT pixel or small ID6 fragment is changed in safety tests",
+        "stop after 15 epochs without primary-metric improvement"
+      ],
+      "before_fold3_evaluation": [
+        "freeze checkpoint, epoch, decision rule and threshold before the first Fold 3 evaluation",
+        "evaluate Fold 3 once; no Fold 3 re-tuning or model selection"
+      ],
+      "after_evaluation": [
+        "NO-GO if ID6 Recall or any ID1-ID5 Dice drops by more than 0.002 versus ARM-0",
+        "NO-GO if REF-CARE does not improve on ARM-1 on the pre-specified component/hijack endpoint",
+        "NO-GO if new severe Full Angle or Reference tail failures appear"
+      ]
+    }
+  },
+  "evaluation": {
+    "protocol": "docs/project/08_EVALUATION_PROTOCOL.md",
+    "arms": ["ARM-0_HET_Merged", "ARM-1_historical_M1_ID6_only", "ARM-2_REF_CARE"],
+    "bootstrap_n": 10000,
+    "bootstrap_seed": 42,
+    "primary_clinical_metric": "Full Angle MAE",
+    "fold3_used_for_model_selection": false
+  },
+  "gpu_budget_this_round": 0,
+  "training_executed": false,
+  "real_case_model_inference_executed": false
+}
