@@ -1,0 +1,114 @@
+{
+  "experiment": "DR-ULTRASOUND-F0",
+  "version": "v1",
+  "date": "2026-12-28",
+  "purpose": "Single-variable screen of ultrasound-specific training domain randomization on the early-trimester E0-R pipeline.",
+  "trainer_class": "nnUNetTrainer_E0R_DR",
+  "base_pipeline": "E0-R (SEL-ENC matched control, nnUNetTrainer_SELE0R behavior)",
+  "initialization": {
+    "env": "SEL_E0R_INIT",
+    "file": "local/sel_enc_f0/init/e0r_init_v1.pth",
+    "content_sha256": "605f41273d039e4f7883e6fa8753f0970785ba00009cf05d043beba7a6c690a4",
+    "arm": "E0R",
+    "stage_indices": [],
+    "does_not_use_het_merged_weights": true
+  },
+  "training": {
+    "dataset": "Dataset501_EarlyRetroCardiac",
+    "configuration": "2d",
+    "fold": 0,
+    "epochs": 300,
+    "seed": 42,
+    "batch_seed": 1042,
+    "batch_size": 5,
+    "patch_size": [768, 768],
+    "optimizer": "SGD",
+    "initial_lr": 0.01,
+    "momentum": 0.99,
+    "nesterov": true,
+    "weight_decay": 0.00003,
+    "scheduler": "PolyLRScheduler",
+    "loss": "nnU-Net default DC+CE with deep supervision",
+    "nnunet_default_augmentation": "unchanged",
+    "determinism": "single-threaded augmenter, per-step reseed, deterministic cuDNN, torch.compile disabled"
+  },
+  "dr_transforms_image_only": [
+    {
+      "name": "UltrasoundSpeckleTransform",
+      "apply_probability": 0.5,
+      "sigma_px_range": [0.8, 1.8],
+      "strength_range": [0.15, 0.35],
+      "mechanism": "signal-dependent, spatially correlated multiplicative log-normal speckle; background floor preserved"
+    },
+    {
+      "name": "DepthGainTransform",
+      "apply_probability": 0.5,
+      "depth_slope_range": [-0.20, 0.20],
+      "field_strength_range": [0.0, 0.25],
+      "field_sigma_fraction_range": [0.15, 0.35],
+      "mechanism": "depth-dependent gain (TGC) plus smooth local gain inhomogeneity"
+    },
+    {
+      "name": "AcousticShadowTransform",
+      "apply_probability": 0.3,
+      "attenuation_range": [0.20, 0.45],
+      "width_fraction_range": [0.05, 0.12],
+      "tilt_degree_range": [-10.0, 10.0],
+      "start_depth_fraction_range": [0.0, 0.35],
+      "edge_fraction": 0.05,
+      "mechanism": "smooth vertical acoustic-shadow attenuation band"
+    }
+  ],
+  "existing_augmentation_coverage_audit": {
+    "already_covered": [
+      "rotation (-180, 180 degrees for isotropic 2D patches)",
+      "scaling (0.7, 1.4)",
+      "mirroring (axes 0 and 1)",
+      "additive Gaussian noise (p=0.1, synchronized channels)",
+      "Gaussian blur (p=0.2)",
+      "global multiplicative brightness (p=0.15, per-channel)",
+      "global contrast (p=0.15, per-channel)",
+      "simulated low resolution (p=0.25)",
+      "global gamma (p=0.1 invert, p=0.3 non-invert, per-channel)"
+    ],
+    "not_covered": [
+      "spatially correlated multiplicative speckle",
+      "smooth depth-dependent / local gain field",
+      "regional acoustic shadow attenuation"
+    ],
+    "duplication_decision": "DR adds only the three uncovered mechanisms; no global intensity, geometric, or low-resolution transform is duplicated."
+  },
+  "evaluation": {
+    "checkpoint": "checkpoint_best.pth",
+    "tta": "disabled (no-TTA, matching SEL-ENC formal evaluation)",
+    "postprocessing": "same frozen M3 + multi-scale pipeline as E0-R Fold 0",
+    "validation_fold": 0,
+    "control": "E0-R Fold 0 (checkpoint_best.pth, no-TTA, same postprocessing)",
+    "external_cohorts": "not accessed (Multicenter 442 and Prospective 411 remain sealed)",
+    "primary_endpoints": [
+      "Card MAE",
+      "Full Angle MAE",
+      "ID4 Dice",
+      "ID5 Dice",
+      "ID4 AUPRC",
+      "ID5 AUPRC",
+      "ID4/ID5 Recall and Precision",
+      "ID4/ID5 centroid localization error",
+      "ID4/ID5 cross-overlap and centroid confusion rate",
+      "severe measurement failure cases (>10 degrees)"
+    ],
+    "secondary_endpoints": [
+      "Reference MAE",
+      "Mean Dice",
+      "ID6 Dice",
+      "ID1 Dice",
+      "HD95"
+    ],
+    "statistics": "paired UID; case-level bootstrap 10,000 draws; seed 42; 95% CI; improved/worsened counts; BH correction within predeclared families"
+  },
+  "gating": {
+    "screen_fold": 0,
+    "replication_fold": 1,
+    "rule": "Proceed to Fold 1 replication only if Fold 0 shows a coherent improvement on Card/Full endpoints without ID4/ID5 degradation; do not select epochs or thresholds on external cohorts."
+  }
+}
