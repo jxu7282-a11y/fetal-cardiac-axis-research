@@ -2,48 +2,49 @@
 
 - **日期：** 2026-12-29
 - **范围：** Retrospective 621 only；未访问 Multicenter 442 或 Prospective 411。
-- **当前状态：** 历史审计、候选筛选、CPU 几何/坐标预检、代码与 CPU 测试完成；**GPU 训练 NOT STARTED**。
-- **当前阻塞：** 现有记录只能确认原有四张卡为 GPU 0/5/6/7，无法把“新增授权的第五张 H20”唯一映射到 UUID；按任务约束，未启动任何 GPU 训练。
+- **当前状态：** 历史审计、候选筛选、CPU 预检、ACRAN v1 机制失败定位、ACRAN v1.1（B0 锚定点对应投票）修复、GPU 1 五折训练与 OOF 评价完成；匹配全局池化基线五折消融完成；未启动第二个候选。
+- **当前结论：** ACRAN v1.1 pooled OOF Reference MAE `2.4314°` 优于 SEL-L+B0 `2.5242°`（Δ `−0.0928°`，95% CI `[−0.1698, −0.0155]`）；Full Angle `2.8729°` 对 `2.9392°`（Δ `−0.0663°`，CI `[−0.1462, +0.0136]`）；Card 冻结不变。由于 Fold 0 被用于定位并修复 v1 的几何偏置，该五折 OOF 标记为**探索性**，不是预注册正式外部验证。
+- **当前阻塞：** 无训练阻塞；Multicenter 442 与 Prospective 411 继续封存，本轮未访问。
 - **本轮定位：** 在已完成的五折 SEL-L 基础上，寻找真正改善 Reference Axis 且保护 Card/Full Angle 的新方法；不重训、不修改、不覆盖 SEL-L。
 
 ## 1. 阶段结论
 
 1. **历史去重已完成。** 已核对 SEL-L 五折结果、Reference 历史审计、M3、REF-P0、REF-CARE、M1/M1.1、JT-C、Ridge、R1–R4、G1 及 ID6 系列失败路线。以下方向不得换名重做：普通 GAP/4×4 空间池化双轴回归、普通 Side Head/Loss、ID6 Boundary/Residual Head、全图困难负样本/原型、普通 Ridge 残差、纯中孕 Encoder 特征迁移、简单质心/肋骨替换、面积门控、M3 直接部署、REF-CARE 原配置。
-2. **本轮只保留一个正式候选：ACRAN（GO_FOR_PILOT）。** ACRAN 从 SEL-L decoder stage 3–5 特征和预测 ID1/ID6 点集出发，学习解剖点对应关系，再对对应位移方向做双角度投票。它既不是全图回归头，也不是普通角度残差头。
+2. **本轮只保留一个候选：ACRAN，已完成探索性五折 OOF。** ACRAN 从 SEL-L decoder stage 3–5 特征和预测 ID1/ID6 点集出发，学习解剖点对应关系，再对相对均匀对应的双角度方向偏移投票。v1 的绝对位移投票被 CPU 审计证明存在 `2.400°` B0 几何偏置；v1.1 改为精确 B0 锚定，均匀对应严格退化为 B0，随后五折 OOF 的 Reference 改善 CI 不含 0。
 3. **L-MARG（学习多锚点 Reference 几何）保留为条件储备，不占第二个 GPU 槽位。** CPU 预检显示固定 hull-centroid 在 Reference 与 Full Angle 上都优于 B0，但它本质上是简单几何替换，且学习版与历史 R1/R2/R3、M3 ID1 重选存在机制重叠；在完成独立 CPU 可学习性验证前不启动训练。
 4. **AHEN 未选入 GPU 实验。** 它与 ACRAN 同属方向证据/投票家族，同时训练两个相似机制不符合“互补实验”要求。
 5. **COMPONENT_MIL 判定 NO-GO。** 自然训练折缺少大背景劫持负例，REF-CARE 合成 hard-hijack 抽样 `0/8`，不允许通过放宽约束或硬造数据强行训练。
-6. **本轮未产生任何正式训练 checkpoint、训练 PID 或 OOF 结果。** 已完成 5 折各 1 例 CPU 特征 smoke、5 折 dry-run、单元测试与 621 例几何审计。
+6. **本轮已完成 GPU 1 上的 621 例特征缓存、ACRAN v1.1 五折训练与 OOF、匹配全局基线五折消融。** ACRAN v1 作为已证伪的 pilot 保留记录，不进入最终结果；全局池化基线严重过拟合，不作为候选。
+7. **未启动第二个 GPU 候选。** L-MARG 仍为条件储备；AHEN 与 ACRAN 同族；COMPONENT_MIL 数据不可行。本轮不为了填满 GPU 追加训练。
 
 ## 2. Git、工作区与 GPU 状态
 
 ### 2.1 Git
 
 - 起始与审计时 `HEAD = origin/main = 76db875505e280f3cc8946f2c25536a0ffb1b09b`。
-- 最新提交：`exp(sel-enc): complete SEL-L five-fold OOF evaluation`。
-- 已执行 `git fetch origin main`；远端无新提交。
-- 工作区存在其他任务未提交/未合并内容，包括 `docs/project/README_项目文档索引.md` 的未合并冲突，以及 `docs/project/03_EXPERIMENT_LOG.md`、`reports/experiment_archive_index_v1.md` 等已暂存修改。本轮未触碰、未暂存、未覆盖这些文件。
-- `reports/experiment_archive_index_v1.md` 已有其他任务的已暂存改动；为避免把其他任务内容混入本轮提交，本轮**未修改**该索引，待其他任务提交后再补本轮条目。
+- 本轮首个本地提交：`272aad5432af1439d26b75c1f676c7f9c5e5ddb6`；后续提交记录 ACRAN v1.1 修复、GPU 五折结果与报告更新。
+- 未执行 `git push`；最终由用户手动推送。
+- 工作区仍有其他任务未提交/未合并内容，包括 `docs/project/README_项目文档索引.md` 的未合并冲突，以及 `docs/project/03_EXPERIMENT_LOG.md`、`reports/experiment_archive_index_v1.md` 等已暂存修改。本轮只在两个共享文件末尾追加/更新本轮指针，未覆盖其他任务暂存内容，也未解决 README 冲突。
 
 ### 2.2 GPU 与现有进程
 
-2026-12-29 实时 `nvidia-smi` 检查：8 张 `NVIDIA H20-3e`，单卡 `143771 MiB`。
+2026-12-29 实时 `nvidia-smi` 检查：8 张 `NVIDIA H20-3e`，单卡 `143771 MiB`。用户追加授权：若实验能在 08:00 前完成可使用 GPU 1–4；本轮实测全部特征提取、五折训练与评价在 `02:20 CST` 前完成，因此只使用 GPU 1，未使用 GPU 2–4，更未触碰原有四卡 0/5/6/7。
 
 | GPU | UUID | 当前占用/利用率 | 本轮判断 |
 |---:|---|---:|---|
 | 0 | `GPU-e218fed1-6696-2014-07db-e5f15807647c` | 6858 MiB / 0% | 既有训练进程 PID 919994；不动 |
-| 1 | `GPU-f4174f4f-a1b7-c88b-1eea-e8ec6688ecf3` | 331 MiB / 0% | 仅共享 PE worker PID 3725961；未确认是否为新增卡 |
-| 2 | `GPU-f039d5f5-2b85-1055-5c5f-6683dca06d0d` | 333 MiB / 0% | 仅共享 PE worker PID 3725961；未确认是否为新增卡 |
-| 3 | `GPU-60319272-1064-9771-9d89-b2a3e7232681` | 331 MiB / 0% | 仅共享 PE worker PID 3725961；未确认是否为新增卡 |
-| 4 | `GPU-711e2a61-a407-7e23-3d36-a36bcfbd7fd2` | 337 MiB / 0% | 仅共享 PE worker PID 3725961；未确认是否为新增卡 |
+| 1 | `GPU-f4174f4f-a1b7-c88b-1eea-e8ec6688ecf3` | 331 MiB / 0% | **本轮使用**；仅共享 PE worker PID 3725961；无其他计算进程 |
+| 2 | `GPU-f039d5f5-2b85-1055-5c5f-6683dca06d0d` | 333 MiB / 0% | 用户允许的备用卡；本轮未使用 |
+| 3 | `GPU-60319272-1064-9771-9d89-b2a3e7232681` | 331 MiB / 0% | 用户允许的备用卡；本轮未使用 |
+| 4 | `GPU-711e2a61-a407-7e23-3d36-a36bcfbd7fd2` | 337 MiB / 0% | 用户允许的备用卡；本轮未使用 |
 | 5 | `GPU-7e06d3e5-053f-20cc-6a48-244f5b29c78d` | 6236 MiB / 0% | 既有训练进程 PID 3871002；不动 |
 | 6 | `GPU-895a017d-5c3f-abf9-d43f-0bc49a484c44` | 6246 MiB / 0% | 既有训练进程 PID 920136；不动 |
 | 7 | `GPU-a2edf374-bd80-aea4-c6fe-da8ec4ce38cf` | 6238 MiB / 50% | 既有训练进程 PID 920281；不动 |
 
 - 现有训练 PID：`919994`、`3871002`、`920136`、`920281`（`/data1/ol/anaconda3/envs/xjx/bin/python3.10`）。
 - 共享 PE worker：PID `3725961`（`/data1/hyl/software/miniforge3/envs/PE/bin/python`），分布 0–7 卡；禁止终止。
-- `local/campaign_v1/run_manifest.json` 记录的原有四张卡为 `0,5,6,7`。GPU 1–4 当前空闲，但没有任何项目记录、环境变量或会话元数据能证明其中哪一张是用户新增授权的第五张 H20。
-- 任务明确要求“通过 UUID 确认新增授权卡；不能明确识别时不启动训练”。因此本轮**不假设** GPU 1/2/3/4 中的任意一张为授权卡，不启动 GPU smoke 或训练。
+- `local/campaign_v1/run_manifest.json` 记录的原有四张卡为 `0,5,6,7`；本轮未触碰这些卡及其进程。
+- 用户明确允许在可在 08:00 前完成时使用 GPU 1–4，并允许两个实验共享一张 GPU。本轮只选取 GPU 1；所有训练进程在 `02:19 CST` 前结束。
 
 ## 3. 历史事实与禁止重做清单
 
@@ -81,7 +82,7 @@
 
 ## 4. 候选池与准入
 
-### 4.1 ACRAN（GO_FOR_PILOT）
+### 4.1 ACRAN v1.1（EXPLORATORY_FIVEFOLD_POSITIVE）
 
 **全称：** Anatomy-Correspondence Reference Axis Network。
 
@@ -99,8 +100,10 @@
 1. 对 ID1 与 ID6 分别做 stage-wise LayerNorm + token 编码，并加入结构类型嵌入。
 2. 2 层 masked self-attention + ID1↔ID6 双向 cross-attention，学习结构内与结构间上下文。
 3. 由双向 correspondence attention 计算每个 ID1 点在 ID6 上的软对应分布，以及每个 ID6 点在 ID1 上的软对应分布。
-4. 用软对应期望点计算逐点位移，转换为双角度向量 `[cos(2θ), sin(2θ)]`，再由逐点置信度加权聚合，得到最终 Reference 轴。
-5. 当对应权重接近均匀时，该投票自然接近 B0 质心连线方向；模型学习的是“哪些点/哪些对应关系应被赋权”，而不是从零回归一个无几何先验的角度。
+4. 由 ID1/ID6 质心差构造精确 B0 双角度锚点；对每个点，将其软对应相对均匀对应的角度偏移转换为双角度偏差投票，再由点置信度加权聚合，并将聚合偏差旋转到 B0 锚点。
+5. 当 correspondence gate 为 0 或对应权重严格均匀时，所有偏差投票均为单位零偏移，输出严格等于 B0；模型学习“哪些点/哪些对应关系相对均匀对应应产生角度修正”。这是 B0 锚定的对应证据投票，不是从零回归角度或普通全局残差头。
+
+**v1 pilot 证伪与修复：** v1 使用绝对逐点位移投票，原报告误以为均匀对应接近 B0。621 例 CPU 审计显示，uniform point voting 相对 B0 自身偏 `2.400°`，Reference MAE `3.225°`（B0 `2.524°`）；Fold 0 pilot v1 Reference `2.967°`（B0 `2.211°`）、Full `3.558°`（B0 `3.088°`）。因此 v1 被判定机制失败，修改为 v1.1 的 B0 锚定偏差投票，并新增 CPU 不变量测试。v1.1 Fold 0 inner Reference `2.243°`（B0 `2.371°`），外层 `2.286°`（B0 `2.211°`）；随后冻结并补齐五折 OOF。由于 Fold 0 用于发现并修复该几何前提错误，ACRAN v1.1 的五折 OOF 标记为探索性。
 
 **监督：** 仅使用 `manual_ref_axis`，损失为 `1 − cos(2θ_pred − 2θ_target)`。Card 不参与训练，不修改 SEL-L。
 
@@ -110,9 +113,9 @@
 
 - M1/M1.1 把整张特征图压成 1×1 或 4×4 网格后回归双轴，空间位置被固定池化；ACRAN 在预测解剖结构上显式建立 ID1–ID6 点对应，输出由逐点位移方向投票产生。
 - JT-C/ID1-CENTROID 监督的是质心/热图位置；ACRAN 不要求像素级质心 GT，而是学习对应关系与方向证据。
-- Ridge 直接学习角度残差；ACRAN 在几何空间学习对应权重、位移方向和双角度聚合，具有 B0 一致的归纳偏置。
+- Ridge 直接学习全局角度残差；ACRAN v1.1 的修正来自逐点 correspondence 相对 uniform 的角度偏移投票，并受精确 B0 锚点约束，不是同一特征-目标映射。
 
-**可证伪假设：** 在相同 621 例、相同 Fold、相同冻结 SEL-L 特征与相同评价代码下，ACRAN 应优于 SEL-L+B0 的 Reference MAE，且 Full Angle 不出现显著恶化；同时应优于参数规模匹配的全局池化基线。若 ACRAN 不能优于 B0 或不能优于全局池化基线，则“点级对应投票”机制不被支持。
+**可证伪假设：** 在相同 621 例、相同 Fold、相同冻结 SEL-L 特征与相同评价代码下，ACRAN v1.1 应优于 SEL-L+B0 的 Reference MAE，且 Full Angle 不出现显著恶化；同时应优于参数规模匹配的全局池化基线。实测 pooled Reference 改善 CI 不含 0、Full 方向改善但 CI 跨 0，且全局基线严重失败；正式论文结论仍需独立队列验证。
 
 **停止条件：**
 
@@ -154,10 +157,12 @@
 
 | 候选 | 科学问题匹配 | 历史机制差异 | 监督可用性 | 数据分布支持 | 推理可部署 | Card/Full 保护 | 计算成本 | 论文贡献 | 决策 |
 |---|---|---|---|---|---|---|---|---|---|
-| ACRAN | 高 | 高（点级对应+方向投票） | 高（仅 manual_ref_axis） | 高（621 例 64 点/结构） | 高（图像+SEL-L 特征+预测 Mask） | 高（Card 冻结） | 低（~0.88M 参数） | 高 | **GO_FOR_PILOT** |
+| ACRAN | 高 | 高（B0 锚定点级对应+偏差投票） | 高（仅 manual_ref_axis） | 高（621 例 64 点/结构） | 高（图像+SEL-L 特征+预测 Mask） | 高（Card 冻结） | 低（~0.88M 参数） | 高 | **EXPLORATORY_FIVEFOLD_POSITIVE** |
 | L-MARG | 中 | 中低（接近锚点替换/M3） | 高 | 高（固定几何信号明确） | 高 | 中高（固定 hull 改善 Full，但 >10° 增加） | 低 | 中（更适合几何后处理） | 条件保留，不启动 |
 | AHEN | 高 | 中（与 ACRAN 同族） | 高 | 中 | 高 | 中 | 中 | 中 | 未选入，避免重复 |
 | COMPONENT_MIL | 高 | 中 | 高 | 低（无大背景负例） | 中 | 高 | 中 | 高但不可验证 | **NO-GO** |
+
+- 匹配全局池化基线（仅消融）五折 OOF：Reference `16.1513°`、Full `13.5813°`，严重过拟合；不作为候选。
 
 ## 5. 数据、坐标与基线审计
 
@@ -193,6 +198,7 @@
 |---|---:|---:|---:|---|---|
 | 历史正式 SEL-L（`D_ref/ref3`） | 2.5686° | 2.4183° | 2.9392° | Ref 621 / Card 616 / Full 616 | 含 2 个 `m3_changed=True`；历史 SEL-L vs E0-R 配对共同 N=615 |
 | SEL-L 预测 Mask 纯 B0 | **2.5242°** | 冻结不变 | 2.9392° | Ref 621 / Full 616 | 新 Reference 方法的主比较基线 |
+| SEL-L + ACRAN v1.1（探索性五折 OOF） | **2.4314°** | 冻结不变 2.4183° | **2.8729°** | Ref 621 / Full 616 | B0 锚定点对应投票；Reference vs B0 Δ `−0.0928°`，CI `[−0.1698, −0.0155]` |
 | 固定 hull-centroid（仅诊断） | 2.2677° | 冻结不变 | 2.7659° | Ref 621 / Full 616 | 几何预检，不作为深度学习候选 |
 
 ## 6. ACRAN 训练与评价设计
@@ -206,7 +212,7 @@
 
 ### 6.2 模型
 
-- ACRAN：884,226 参数；d_model=128，4 heads，2 层；dropout=0.1。
+- ACRAN v1.1：884,227 参数；d_model=128，4 heads，2 层；dropout=0.1；correspondence gate 初始 0.1，均匀对应严格锚定 B0。
 - 匹配全局池化基线：同一 token encoder 与几何输入，全局 masked mean 后接 768 维 MLP；882,602 参数，与 ACRAN 相差 0.18%。该基线只用于消融，不作为论文候选。
 
 ### 6.3 训练协议
@@ -227,11 +233,12 @@
 ## 7. 已完成的 CPU 验证
 
 1. `compileall`：通过。
-2. CPU 单元测试：3 个测试文件、19 项检查全部通过；覆盖坐标裁剪、点采样确定性、等比归一化、B0 方向、ACRAN/全局基线前向反向、结构缺失掩码、双角度周期性、指标分母、配对 Bootstrap、checkpoint 目录布局。
+2. CPU 单元测试：3 个测试文件、20 项检查全部通过；覆盖坐标裁剪、点采样确定性、等比归一化、B0 方向、ACRAN/全局基线前向反向、结构缺失掩码、ACRAN 均匀对应严格等于 B0、双角度周期性、指标分母、配对 Bootstrap、checkpoint 目录布局。
 3. 5 折各 1 例真实 SEL-L 特征 smoke：5/5 成功；特征维度 448，点集 64，几何维度 6/10，checkpoint SHA 全部匹配。
 4. 5 折 ACRAN 与全局基线 dry-run：全部 Fold 的训练/内层/外层 UID 不重叠，损失有限，梯度可反传。
 5. 621 例 CPU 审计：UID、Fold、Split、预测、GT、Manifest、坐标对齐、checkpoint SHA 全部通过；几何锚点与配对 Bootstrap 结果已写入 `local/sel_l_reference_round_v1/cpu_audit.json`。
 6. 本地 smoke 产物：`local/sel_l_reference_round_v1/features_smoke_v2/`（5 例，仅本地，不提交 Git）。
+7. 机制审计：621 例 uniform point voting Reference MAE `3.2250°`、相对 B0 自身偏移 `2.4004°`，证伪 v1 的“均匀对应近似 B0”前提。
 
 ## 8. 新增代码与文件
 
@@ -241,96 +248,89 @@
 - `geometry.py`：双角度、坐标裁剪、连通域、点采样、几何特征、L-MARG 锚点、B0/Card 轴恢复。
 - `features.py`：冻结 SEL-L 加载、decoder stage 3–5 特征采样、特征缓存。
 - `dataset.py`：缓存读取、等比点归一化、UID 泄漏检查。
-- `model.py`：ACRAN、参数规模匹配的全局池化基线、双角度损失。
+- `model.py`：ACRAN v1.1（B0 锚定点对应偏差投票）、参数规模匹配的全局池化基线、双角度损失。
 - `metrics.py`：Reference/Full 指标与配对 Bootstrap。
 - `train.py`：嵌套内层验证训练与 checkpoint 选择。
 - `eval.py`：五折 OOF 评价、历史基线对照、逐 Fold 与 pooled 汇总。
 - `audit.py`：621 例完整性、坐标对齐、checkpoint SHA、L-MARG 几何预检。
 - `tests/`：3 个 CPU 测试文件。
 
-## 9. 当前训练状态
+## 9. GPU 实验与五折 OOF 结果
 
-- **GPU 训练：NOT STARTED**
-- **新增训练 PID：无**
-- **新增 checkpoint：无**
-- **已完成正式 Fold：无**（仅 CPU smoke/dry-run）
-- **正式五折 OOF：未开始**
-- **尚未完成：** 全量 621 例特征缓存、GPU smoke、ACRAN Fold 0 pilot、匹配全局基线 Fold 0、Pilot 通过后的五折训练、五折 OOF 评价、最终论文归档与索引更新。
-- **当前唯一阻塞：** 新增授权 H20 的 UUID 未确认。
+### 9.1 资源与运行记录
 
-## 10. 下一步精确命令
+- **GPU：** GPU 1，UUID `GPU-f4174f4f-a1b7-c88b-1eea-e8ec6688ecf3`；未使用 GPU 0/2/3/4/5/6/7，未终止任何既有进程。
+- **621 例特征缓存：** PID `2331610`；耗时 `1:43.29`；显存约 `1.3–3.1 GB`，利用率约 `14–39%`，功耗约 `139–178 W`；输出 `local/sel_l_reference_round_v1/features_v1/`。
+- **5 epoch 并行训练 smoke：** ACRAN `12.31s`，全局基线 `10.44s`；两进程共享 GPU 1 时可正常训练。
+- **五折 ACRAN v1.1 训练 PID：** `2446302`（Fold 0）、`2491291`（Fold 1）、`2496451`（Fold 2）、`2502142`（Fold 3）、`2507589`（Fold 4）。
+- **五折全局基线训练 PID：** `2393526`（Fold 0）、`2491292`（Fold 1）、`2496452`（Fold 2）、`2502143`（Fold 3）、`2507590`（Fold 4）。
+- **完成时间：** 所有训练与 OOF 评价在 `2026-12-29 02:20 CST` 前结束，早于用户规定的 08:00 截止时间。
 
-在用户确认新增授权卡的 UUID（记为 `<AUTHORIZED_GPU_UUID>`）后，先检查该卡无其他任务：
+### 9.2 ACRAN v1 机制证伪与 v1.1 修复
 
-```bash
-nvidia-smi --query-gpu=index,uuid,memory.used,utilization.gpu --format=csv,noheader
-nvidia-smi --query-compute-apps=gpu_uuid,pid,process_name,used_memory --format=csv,noheader
-nvidia-smi pmon -c 1
-```
+- v1 绝对逐点位移投票在 621 例 CPU 审计中：uniform point voting Reference MAE `3.2250°`，B0 `2.5242°`，均匀投票相对 B0 自身偏 `2.4004°`。
+- v1 Fold 0 pilot：Reference `2.9672°`（B0 `2.2109°`），Full `3.5575°`（B0 `3.0884°`），判定机制前提失败。
+- v1.1 改为 B0 锚定的 correspondence 偏差投票：均匀对应严格退化为 B0；新增 CPU 不变量测试通过。
 
-GPU smoke：
+### 9.3 ACRAN v1.1 五折 OOF 主结果
 
-```bash
-CUDA_VISIBLE_DEVICES=<AUTHORIZED_GPU_UUID> python -m experiments.SEL_L_REFERENCE.features \
-  --device cuda --folds 0,1,2,3,4 --limit-per-fold 1 \
-  --out-dir local/sel_l_reference_round_v1/features_gpu_smoke_v1 --overwrite
-```
+| 方法 | Reference MAE | Reference P95 | Ref >10° / >20° | Full MAE | Full P95 | Full >10° / >20° | 有效 N |
+|---|---:|---:|---:|---:|---:|---:|---|
+| SEL-L + B0 | 2.5242° | 5.9421° | 5/621 / 1/621 | 2.9392° | 7.6756° | 18/616 / 3/616 | Ref 621 / Full 616 |
+| SEL-L + ACRAN v1.1 | **2.4314°** | **5.3882°** | 5/621 / 1/621 | **2.8729°** | **7.6386°** | 18/616 / 3/616 | Ref 621 / Full 616 |
+| 历史正式 SEL-L（背景对照） | 2.5686° | 5.9421° | 5/621 / 2/621 | 2.9392° | 7.6756° | 18/616 / 3/616 | Ref 621 / Full 616 |
 
-全量 621 例特征缓存：
+- **ACRAN vs B0 Reference：** Δ `−0.0928°`，95% CI `[−0.1698, −0.0155]`；改善 332 / 恶化 289 / 持平 0（N=621）。
+- **ACRAN vs B0 Full Angle：** Δ `−0.0663°`，95% CI `[−0.1462, +0.0136]`；改善 329 / 恶化 287 / 持平 0（N=616）。
+- **ACRAN vs 历史正式 SEL-L Reference：** Δ `−0.1372°`，95% CI `[−0.2670, −0.0310]`；改善 332 / 恶化 289（N=621）。
+- **保护指标：** Card 使用冻结 SEL-L Card 轴，MAE `2.4183°`（N=616）不变；未重新分割 ID1/ID6/ID4/ID5，原始 SEL-L 分割结果不变。
+- **每折结果：**
 
-```bash
-CUDA_VISIBLE_DEVICES=<AUTHORIZED_GPU_UUID> python -m experiments.SEL_L_REFERENCE.features \
-  --device cuda --folds 0,1,2,3,4 \
-  --out-dir local/sel_l_reference_round_v1/features_v1 --overwrite
-```
+| Fold | ACRAN Ref | B0 Ref | Δ Ref | ACRAN Full | B0 Full | Δ Full |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 2.2864° | 2.2109° | +0.0754° | 3.1525° | 3.0884° | +0.0641° |
+| 1 | 2.1860° | 2.3707° | −0.1847° | 2.7996° | 2.8873° | −0.0877° |
+| 2 | 2.2929° | 2.5154° | −0.2225° | 2.6716° | 2.7192° | −0.0476° |
+| 3 | 2.7110° | 2.7053° | +0.0057° | 2.8832° | 3.0100° | −0.1268° |
+| 4 | 2.6818° | 2.8212° | −0.1394° | 2.8526° | 2.9885° | −0.1359° |
 
-ACRAN Fold 0 Pilot（80 epoch）：
+- **Ne/Po 分层：** Ne（N=571）Reference `2.4145°` vs B0 `2.5168°`（Δ `−0.1023°`），Full `2.6456°` vs `2.6922°`（Δ `−0.0465°`，N=568）；Po（N=50，探索性）Reference `2.6238°` vs `2.6087°`（Δ `+0.0151°`），Full `5.5624°` vs `5.8627°`（Δ `−0.3003°`，N=48）。
+- **匹配全局池化基线（消融）：** pooled Reference `16.1513°`、Full `13.5813°`，Reference >10° `333/621`，严重过拟合，不作为候选。
 
-```bash
-CUDA_VISIBLE_DEVICES=<AUTHORIZED_GPU_UUID> python -m experiments.SEL_L_REFERENCE.train \
-  --model acran --fold 0 --device cuda \
-  --cache-dir local/sel_l_reference_round_v1/features_v1 \
-  --out-dir local/sel_l_reference_round_v1/runs/acran
-```
+### 9.4 Checkpoint SHA256
 
-匹配全局池化基线 Fold 0：
+| Fold | Checkpoint（相对路径） | SHA256 |
+|---:|---|---|
+| 0 | `local/sel_l_reference_round_v1/runs_v1_1/acran/fold_0/fold_0_best.pt` | `793a29512eaab9d06f8557885ae62402b5202cbb5814af704cf72b25ec1441ab` |
+| 1 | `local/sel_l_reference_round_v1/runs_v1_1/acran/fold_1/fold_1_best.pt` | `453d0cbafbe4a75a9ea0dd999a1490eca3eaf54872e437ac9d748a050017ce2e` |
+| 2 | `local/sel_l_reference_round_v1/runs_v1_1/acran/fold_2/fold_2_best.pt` | `80bed00f62c8bc8775341459ed178ea82a27b7cf8a05f8088471d615e2f2e655` |
+| 3 | `local/sel_l_reference_round_v1/runs_v1_1/acran/fold_3/fold_3_best.pt` | `afc8f6199e02f150bac19225dc16f7332562b84c45a1c5effa98b616a0b056b3` |
+| 4 | `local/sel_l_reference_round_v1/runs_v1_1/acran/fold_4/fold_4_best.pt` | `64e02269ee3ee4d4f127c16b847ffa8f44844302f3f833c20a057bca0ef5773a` |
 
-```bash
-CUDA_VISIBLE_DEVICES=<AUTHORIZED_GPU_UUID> python -m experiments.SEL_L_REFERENCE.train \
-  --model global --fold 0 --device cuda \
-  --cache-dir local/sel_l_reference_round_v1/features_v1 \
-  --out-dir local/sel_l_reference_round_v1/runs/global
-```
+### 9.5 当前状态
 
-Pilot 通过后扩展完整五折：
+- **ACRAN v1.1：** 五折 OOF 已完成，Reference 改善 CI 不含 0，Full 方向改善但 CI 跨 0；因 Fold 0 参与 v1→v1.1 修复，标记为探索性。
+- **第二候选：** 未启动；L-MARG 继续条件保留，AHEN 未选入，COMPONENT_MIL 为 NO-GO。
+- **外部验证：** 未访问 Multicenter 442 或 Prospective 411；本轮不宣称外部队列结论。
 
-```bash
-CUDA_VISIBLE_DEVICES=<AUTHORIZED_GPU_UUID> python -m experiments.SEL_L_REFERENCE.train \
-  --model acran --all-folds --device cuda \
-  --cache-dir local/sel_l_reference_round_v1/features_v1 \
-  --out-dir local/sel_l_reference_round_v1/runs/acran
-```
+## 10. 复现与下一步命令
 
-五折 OOF 评价：
+本轮 GPU 实验已结束，不需要继续占用 GPU。复现五折 OOF 评价：
 
 ```bash
-CUDA_VISIBLE_DEVICES=<AUTHORIZED_GPU_UUID> python -m experiments.SEL_L_REFERENCE.eval \
+CUDA_VISIBLE_DEVICES=GPU-f4174f4f-a1b7-c88b-1eea-e8ec6688ecf3 python -m experiments.SEL_L_REFERENCE.eval \
   --model acran \
-  --checkpoint-dir local/sel_l_reference_round_v1/runs/acran \
+  --checkpoint-dir local/sel_l_reference_round_v1/runs_v1_1/acran \
   --cache-dir local/sel_l_reference_round_v1/features_v1 \
   --device cuda \
-  --out-dir local/sel_l_reference_round_v1/evaluation/acran
-```
+  --out-dir local/sel_l_reference_round_v1/evaluation_v1_1/acran
 
-全局基线 OOF 评价：
-
-```bash
-CUDA_VISIBLE_DEVICES=<AUTHORIZED_GPU_UUID> python -m experiments.SEL_L_REFERENCE.eval \
+CUDA_VISIBLE_DEVICES=GPU-f4174f4f-a1b7-c88b-1eea-e8ec6688ecf3 python -m experiments.SEL_L_REFERENCE.eval \
   --model global \
   --checkpoint-dir local/sel_l_reference_round_v1/runs/global \
   --cache-dir local/sel_l_reference_round_v1/features_v1 \
   --device cuda \
-  --out-dir local/sel_l_reference_round_v1/evaluation/global
+  --out-dir local/sel_l_reference_round_v1/evaluation_v1_1/global
 ```
 
 CPU 复检：
@@ -341,12 +341,15 @@ CUDA_VISIBLE_DEVICES='' python experiments/SEL_L_REFERENCE/tests/test_model.py
 CUDA_VISIBLE_DEVICES='' python experiments/SEL_L_REFERENCE/tests/test_metrics_and_cache.py
 CUDA_VISIBLE_DEVICES='' python -m experiments.SEL_L_REFERENCE.audit \
   --out local/sel_l_reference_round_v1/cpu_audit.json
+sha256sum local/sel_l_reference_round_v1/runs_v1_1/acran/fold_*/fold_*_best.pt
 ```
+
+下一步：论文阶段若继续，应冻结 ACRAN v1.1 并在获得授权后对独立外部队列做一次性验证；不得用 Fold 0 继续调参，不得重训或覆盖 SEL-L。L-MARG 在完成独立 CPU 可学习性验证前不激活。
 
 ## 11. 保护与交付说明
 
-- 本轮未启动 GPU 训练，未修改任何 SEL-L checkpoint、预测、GT、Fold、Manifest 或原始数据。
-- 未读取 Multicenter 442 或 Prospective 411。
+- 本轮仅在 GPU 1 启动并完成冻结 SEL-L 特征提取、ACRAN v1.1 五折训练与 OOF、匹配全局基线五折消融；未触碰 GPU 0/5/6/7 或终止任何既有进程。
+- 未修改任何 SEL-L checkpoint、预测、GT、Fold、Manifest 或原始数据；未读取 Multicenter 442 或 Prospective 411。
 - 未提交任何大型 checkpoint、原始图像、病例级 UID、特征缓存或中间 Mask；本地产物均在 `local/sel_l_reference_round_v1/` 与既有 `local/`，受 `.gitignore` 保护。
-- 仅在 `reports/experiment_archive_index_v1.md` 与 `docs/project/03_EXPERIMENT_LOG.md` 追加本轮指针；未改动其他任务已有的暂存内容，也未解决或覆盖 `docs/project/README_项目文档索引.md` 的既有冲突。
-- 本轮提交 `experiments/SEL_L_REFERENCE/`、`reports/sel_l_reference_exploration_v1.md` 以及上述两个共享文件中的本轮追加行；**不执行 git push**，由用户手动推送。
+- 仅在 `reports/experiment_archive_index_v1.md` 与 `docs/project/03_EXPERIMENT_LOG.md` 追加/更新本轮指针；未改动其他任务已有的暂存内容，也未解决或覆盖 `docs/project/README_项目文档索引.md` 的既有冲突。
+- 本轮提交 `experiments/SEL_L_REFERENCE/`（含 ACRAN v1.1 修复与 20 项测试）、`reports/sel_l_reference_exploration_v1.md` 以及上述两个共享文件中的本轮条目；**不执行 git push**，由用户手动推送。

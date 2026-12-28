@@ -67,7 +67,7 @@ Card、Reference 与 Full Angle 的分母和误差对象不同。Full Angle 是�
 | 2026-12-04 | M-Bridge | 中孕 ID9 的哪些解剖信息可能迁移到早孕 | GT 仅用；ID9 空间/形状/方向与早孕构型比较 | 中孕 890；早孕 1474 | ID9 是位于两心室之间、沿单侧心室长轴延伸的条带；位置/形状可作弱先验，方向只能作次级假设 | 仅可行性验证 | `reports/card_axis_mid_to_early_anatomical_prior_v1.md` |
 | 2026-12-04 | BFA-0 | 中孕 ID9 边界知识能否迁移为早孕相向边界方向 | 中孕两侧界面；早孕互近点对；冻结候选 | 中孕 890；早孕 1474 | 早孕相向片段覆盖中位约 7%、最大连续片段中位 2 px；BFA 2.82° vs OBB 2.99° vs Skeleton 2.67°；前瞻未改善 | 停止（边界知识不足以迁移） | `reports/card_axis_bfa0_boundary_facing_feasibility_v1.md` |
 | 2026-12-05 | CSAP-A M0 | 中孕条件方向先验能否超过简单的一侧长轴平均 | A/B 相对坐标系；条件邻域模型；按图像哈希分组 CV | 中孕 890 | CSAP A 6.58°、B 4.89°；两侧 OBB 平均 A 4.35°、B 2.85°；Δ +2.23° / +2.03°，CI 不含 0 | 停止（未进入早孕迁移） | `reports/card_axis_csap_m0_predictability_v1.md` |
-| 2026-12-29 | SEL-L Reference / ACRAN | 冻结 SEL-L 特征能否学习优于 B0 质心连线的 Reference 轴并保护 Card | 历史去重；ACRAN 双向解剖 cross-attention + 点对应双角度投票；621 例 CPU 审计与五折特征 smoke | Retrospective 621（仅 Fold 内训练；未访问外部队列） | B0 Ref 2.5242°、Full 2.9392°；hull-centroid Ref 2.2677°（Δ −0.2565°）；ACRAN 884,226 参数；GPU 未启动 | CPU 预检完成；ACRAN GO_FOR_PILOT；L-MARG 保留未启用 | `reports/sel_l_reference_exploration_v1.md` |
+| 2026-12-29 | SEL-L Reference / ACRAN v1.1 | 冻结 SEL-L 特征能否在 B0 锚定下学习点对应偏差，改善 Reference 并保护 Card | 历史去重；v1 均匀投票偏置证伪后改为 B0 锚定 correspondence 偏差投票；GPU 1 五折训练与配对 Bootstrap 10,000 | Retrospective 621（五折 OOF；未访问外部队列） | Ref 2.4314° vs B0 2.5242°（Δ −0.0928 [−0.1698,−0.0155]）；Full 2.8729° vs 2.9392°（Δ −0.0663 [−0.1462,+0.0136]）；Card 2.4183° 不变；全局池化基线 16.1513° 失败 | 探索性五折阳性（Fold 0 参与 v1→v1.1 修复）；未启动第二候选 | `reports/sel_l_reference_exploration_v1.md` |
 
 ## 3. 关键实验的结论摘要
 

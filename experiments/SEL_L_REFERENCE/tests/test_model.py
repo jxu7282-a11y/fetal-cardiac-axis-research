@@ -83,6 +83,27 @@ def test_acran_marks_output_invalid_when_structure_missing():
     assert bool(torch.isfinite(output["vector"]).all())
 
 
+def test_acran_uniform_correspondence_is_exactly_b0():
+    inputs = _inputs()
+    model = ACRAN(
+        stage_dims=(4, 3, 2),
+        point_geometry_dim=6,
+        structure_geometry_dim=10,
+        d_model=16,
+        n_heads=4,
+        n_layers=1,
+        dropout=0.0,
+    )
+    with torch.no_grad():
+        model.correspondence_gate.zero_()
+        output = model(*_args(inputs))
+        b0_dx = inputs["struct_geo_id1"][:, 0] - inputs["struct_geo_id6"][:, 0]
+        b0_dy = inputs["struct_geo_id1"][:, 1] - inputs["struct_geo_id6"][:, 1]
+        theta = torch.atan2(b0_dy, b0_dx)
+        expected = torch.stack([torch.cos(2.0 * theta), torch.sin(2.0 * theta)], dim=-1)
+    assert torch.allclose(output["vector"], expected, atol=1e-6)
+
+
 def test_global_baseline_forward_backward_and_structure_mask():
     inputs = _inputs()
     model = GlobalFeatureBaseline(

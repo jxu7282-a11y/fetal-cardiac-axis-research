@@ -535,10 +535,11 @@ Multicenter 442例：外部测试； - Prospective 411例：前瞻测试。
 - **偏差登记**：两张已发表表的内部采样密度不同（G1-1 GT 基线 0.5 px，12-22 预测表 1.0 px）；实现通过 `step_px` 同时保留两者，默认按模式取对应密度。另关键可复现性细节是边界点按 `(y, x)` 行主序交给 KD-tree 以固定距离并列（tie）选择。两种密度下 Case B 结论不变。
 - **归档**：`reports/card_axis_midpoint_tls_reproducible_implementation_v1.md`；逐例产物 `local/midpoint_tls_eval/`（不入 Git）。未训练、未推理、未修改 GT/Fold/Manifest/checkpoint/历史报告。
 
-### 2026-12-29｜SEL-L Reference Axis 专项：历史去重、CPU 预检与候选冻结（未启动 GPU）
+### 2026-12-29｜SEL-L Reference Axis 专项：ACRAN v1.1 五折 OOF（探索性阳性）
 
 - **目标与边界**：在五折 SEL-L 冻结 checkpoint 之上寻找可替代或改进 B0 的 Reference 预测；只使用 Retrospective 621，不访问 Multicenter 442 / Prospective 411，不重训或覆盖 SEL-L。
-- **历史去重与候选**：去重 M1/M1.1、JT-C、HET-ID1-CENTROID、Ridge、REF-P0、M3 等路线；保留 ACRAN（双向解剖 cross-attention + 点对应双角度投票）为唯一 `GO_FOR_PILOT`，L-MARG 仅条件保留，AHEN 避免同族重复，COMPONENT_MIL 因大背景负例不足 `NO-GO`。
-- **CPU 验证**：19 项单测通过；5 折真实 SEL-L 特征 smoke 5/5；621 例 UID/Fold/坐标/checkpoint SHA 审计通过。SEL-L 预测 Mask 纯 B0 Reference MAE 2.5242°、Full 2.9392°；固定 hull-centroid Reference 2.2677°、Full 2.7659°，仅作为几何诊断。
-- **状态**：未启动 GPU smoke 或训练；新增授权 H20 的 UUID 尚未确认。ACRAN 参数 884,226，匹配全局池化基线 882,602。
-- **归档**：`reports/sel_l_reference_exploration_v1.md`；代码 `experiments/SEL_L_REFERENCE/`；本地产物 `local/sel_l_reference_round_v1/`（不入 Git）。未修改 SEL-L checkpoint、GT、Fold、Manifest 或原始数据。
+- **机制与修复**：ACRAN v1 的绝对逐点位移投票在 CPU 审计中自身相对 B0 偏 `2.4004°`，Reference `3.2250°`，Fold 0 pilot `2.9672°`，判定前提失败；v1.1 改为精确 B0 锚定的 correspondence 偏差投票，均匀对应严格退化为 B0。20 项 CPU 测试通过。
+- **GPU 运行**：在 GPU 1（`GPU-f4174f4f-a1b7-c88b-1eea-e8ec6688ecf3`）完成 621 例特征缓存（`1:43`）、ACRAN v1.1 五折与匹配全局池化基线五折；训练 PID 为 `2446302/2491291/2496451/2502142/2507589`（ACRAN）与 `2393526/2491292/2496452/2502143/2507590`（全局基线）。未触碰 GPU 0/5/6/7。
+- **五折 OOF**：ACRAN Reference MAE `2.4314°` vs B0 `2.5242°`（Δ `−0.0928°`，95% CI `[−0.1698,−0.0155]`）；Full `2.8729°` vs `2.9392°`（Δ `−0.0663°`，CI `[−0.1462,+0.0136]`）；Card `2.4183°` 冻结不变；全局池化基线 Reference `16.1513°`、Full `13.5813°`，严重过拟合。
+- **裁定与边界**：ACRAN v1.1 为探索性五折阳性（Fold 0 参与 v1→v1.1 修复）；未启动第二候选，L-MARG 继续条件保留。未修改 SEL-L checkpoint、GT、Fold、Manifest 或原始数据。
+- **归档**：`reports/sel_l_reference_exploration_v1.md`；代码 `experiments/SEL_L_REFERENCE/`；本地产物 `local/sel_l_reference_round_v1/`（不入 Git）。

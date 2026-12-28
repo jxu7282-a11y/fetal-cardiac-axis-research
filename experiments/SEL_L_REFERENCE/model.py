@@ -2,10 +2,10 @@
 
 ACRAN (Anatomy-Correspondence Reference Axis Network) takes two point sets
 from the predicted ID1 and ID6 masks, updates them with anatomy-conditioned
-cross-attention, and pools local double-angle direction votes from learned
-point correspondences. Uniform correspondence is closely related to the B0
-centroid-to-centroid direction, while learned feature-conditioned
-correspondence can move individual votes toward the fixed manual Reference.
+cross-attention, and learns how each point correspondence departs from the
+uniform correspondence. The uniform correspondence is anchored exactly to the
+B0 centroid-to-centroid direction, so the network learns double-angle axis
+deviations relative to B0 rather than a free angle regression.
 
 ``GlobalFeatureBaseline`` is a matched global-pooling ablation used only to
 test whether point-level correspondence voting adds value beyond a generic
@@ -139,14 +139,34 @@ def _masked_softmax(logits: torch.Tensor, valid: torch.Tensor) -> torch.Tensor:
     return weights / weights.sum(dim=-1, keepdim=True).clamp_min(1e-8)
 
 
-def _double_angle_votes(displacements: torch.Tensor, valid: torch.Tensor) -> torch.Tensor:
-    dx = displacements[..., 0]
-    dy = displacements[..., 1]
-    norm = torch.sqrt(dx * dx + dy * dy)
-    valid = valid & (norm > 1e-6)
-    theta = torch.atan2(dy, dx)
-    votes = torch.stack([torch.cos(2.0 * theta), torch.sin(2.0 * theta)], dim=-1)
-    return votes * valid.unsqueeze(-1).to(votes.dtype)
+def _rotate_double_angle(base: torch.Tensor, deviation: torch.Tensor) -> torch.Tensor:
+    """Rotate a double-angle vector by another double-angle deviation vector."""
+    return torch.stack(
+        [
+            base[..., 0] * deviation[..., 0] - base[..., 1] * deviation[..., 1],
+            base[..., 0] * deviation[..., 1] + base[..., 1] * deviation[..., 0],
+        ],
+        dim=-1,
+    )
+
+
+def _axial_deviation_votes(
+    uniform_displacements: torch.Tensor,
+    correspondence_displacements: torch.Tensor,
+    valid: torch.Tensor,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Convert correspondence departures from uniform into axial deviation votes."""
+    uniform_norm = uniform_displacements.norm(dim=-1)
+    new_norm = correspondence_displacements.norm(dim=-1)
+    valid = valid & (uniform_norm > 1e-6) & (new_norm > 1e-6)
+    uniform_theta = torch.atan2(uniform_displacements[..., 1], uniform_displacements[..., 0])
+    new_theta = torch.atan2(
+        correspondence_displacements[..., 1], correspondence_displacements[..., 0]
+    )
+    delta = new_theta - uniform_theta
+    delta = torch.remainder(delta + math.pi / 2.0, math.pi) - math.pi / 2.0
+    deviation = torch.stack([torch.cos(2.0 * delta), torch.sin(2.0 * delta)], dim=-1)
+    return deviation * valid.unsqueeze(-1).to(deviation.dtype), valid
 
 
 class ACRAN(nn.Module):
@@ -181,6 +201,7 @@ class ACRAN(nn.Module):
         self.key_id1 = nn.Linear(d_model, d_model)
         self.confidence_id1 = nn.Linear(d_model, 1)
         self.confidence_id6 = nn.Linear(d_model, 1)
+        self.correspondence_gate = nn.Parameter(torch.tensor(0.1))
 
     def forward(
         self,
@@ -200,46 +221,73 @@ class ACRAN(nn.Module):
         for layer in self.layers:
             tokens_id1, tokens_id6 = layer(tokens_id1, tokens_id6, valid_id1, valid_id6)
 
+        has_id1 = valid_id1.any(dim=1)
+        has_id6 = valid_id6.any(dim=1)
+        b0_dx = struct_geo_id1[:, 0] - struct_geo_id6[:, 0]
+        b0_dy = struct_geo_id1[:, 1] - struct_geo_id6[:, 1]
+        b0_norm = torch.sqrt(b0_dx * b0_dx + b0_dy * b0_dy)
+        b0_valid = has_id1 & has_id6 & (b0_norm > 1e-6)
+        b0_theta = torch.atan2(b0_dy, b0_dx)
+        b0_vector = torch.stack(
+            [torch.cos(2.0 * b0_theta), torch.sin(2.0 * b0_theta)], dim=-1
+        ) * b0_valid.unsqueeze(-1).to(b0_theta.dtype)
+
         scale = math.sqrt(float(self.d_model))
         q1 = self.query_id1(tokens_id1)
         k6 = self.key_id6(tokens_id6)
         q6 = self.query_id6(tokens_id6)
         k1 = self.key_id1(tokens_id1)
 
-        logits_id1_to_id6 = torch.einsum("bid,bjd->bij", q1, k6) / scale
+        logits_id1_to_id6 = self.correspondence_gate * torch.einsum("bid,bjd->bij", q1, k6) / scale
         weights_id1_to_id6 = _masked_softmax(logits_id1_to_id6, valid_id6[:, None, :])
-        expected_id6 = torch.einsum("bij,bjd->bid", weights_id1_to_id6, points_id6)
-        has_id6 = valid_id6.any(dim=1)
-        displacements_id1 = expected_id6 - points_id1
+        uniform_id6 = valid_id6.to(weights_id1_to_id6.dtype) / valid_id6.sum(
+            dim=1, keepdim=True
+        ).clamp_min(1)
+        mean_id6 = torch.einsum("bj,bjd->bd", uniform_id6, points_id6)
+        delta_weights_id1 = weights_id1_to_id6 - uniform_id6[:, None, :]
+        delta_expected_id6 = torch.einsum("bij,bjd->bid", delta_weights_id1, points_id6)
+        uniform_displacements_id1 = mean_id6[:, None, :] - points_id1
+        displacements_id1 = uniform_displacements_id1 + delta_expected_id6
         valid_votes_id1 = valid_id1 & has_id6[:, None]
-        displacements_id1 = displacements_id1 * valid_votes_id1.unsqueeze(-1).to(displacements_id1.dtype)
-        votes_id1 = _double_angle_votes(displacements_id1, valid_votes_id1)
+        deviation_id1, valid_votes_id1 = _axial_deviation_votes(
+            uniform_displacements_id1, displacements_id1, valid_votes_id1
+        )
 
-        logits_id6_to_id1 = torch.einsum("bjd,bid->bji", q6, k1) / scale
+        logits_id6_to_id1 = self.correspondence_gate * torch.einsum("bjd,bid->bji", q6, k1) / scale
         weights_id6_to_id1 = _masked_softmax(logits_id6_to_id1, valid_id1[:, None, :])
-        expected_id1 = torch.einsum("bji,bid->bjd", weights_id6_to_id1, points_id1)
-        has_id1 = valid_id1.any(dim=1)
-        displacements_id6 = expected_id1 - points_id6
+        uniform_id1 = valid_id1.to(weights_id6_to_id1.dtype) / valid_id1.sum(
+            dim=1, keepdim=True
+        ).clamp_min(1)
+        mean_id1 = torch.einsum("bi,bid->bd", uniform_id1, points_id1)
+        delta_weights_id6 = weights_id6_to_id1 - uniform_id1[:, None, :]
+        delta_expected_id1 = torch.einsum("bji,bid->bjd", delta_weights_id6, points_id1)
+        uniform_displacements_id6 = mean_id1[:, None, :] - points_id6
+        displacements_id6 = uniform_displacements_id6 + delta_expected_id1
         valid_votes_id6 = valid_id6 & has_id1[:, None]
-        displacements_id6 = displacements_id6 * valid_votes_id6.unsqueeze(-1).to(displacements_id6.dtype)
-        votes_id6 = _double_angle_votes(displacements_id6, valid_votes_id6)
+        deviation_id6, valid_votes_id6 = _axial_deviation_votes(
+            uniform_displacements_id6, displacements_id6, valid_votes_id6
+        )
 
         confidence_logits_id1 = self.confidence_id1(tokens_id1).squeeze(-1)
         confidence_logits_id6 = self.confidence_id6(tokens_id6).squeeze(-1)
         token_weights_id1 = _masked_softmax(confidence_logits_id1, valid_votes_id1)
         token_weights_id6 = _masked_softmax(confidence_logits_id6, valid_votes_id6)
-        vector_id1 = torch.einsum("bi,bid->bd", token_weights_id1, votes_id1)
-        vector_id6 = torch.einsum("bi,bid->bd", token_weights_id6, votes_id6)
-        vector_raw = 0.5 * (vector_id1 + vector_id6)
-        vector_norm = vector_raw.norm(dim=-1, keepdim=True)
-        vector = vector_raw / vector_norm.clamp_min(1e-8)
-        valid_output = vector_norm.squeeze(-1) > 1e-8
+        deviation_id1 = torch.einsum("bi,bid->bd", token_weights_id1, deviation_id1)
+        deviation_id6 = torch.einsum("bi,bid->bd", token_weights_id6, deviation_id6)
+        deviation_raw = 0.5 * (deviation_id1 + deviation_id6)
+        deviation_norm = deviation_raw.norm(dim=-1, keepdim=True)
+        valid_output = b0_valid & (deviation_norm.squeeze(-1) > 1e-6)
+        deviation = deviation_raw / deviation_norm.clamp_min(1e-8)
+        vector_raw = _rotate_double_angle(b0_vector, deviation_raw)
+        vector = _rotate_double_angle(b0_vector, deviation)
         vector = vector * valid_output.unsqueeze(-1).to(vector.dtype)
         angle_deg = 0.5 * torch.rad2deg(torch.atan2(vector[:, 1], vector[:, 0])) % 180.0
 
         entropy_id1 = -(weights_id1_to_id6 * torch.log(weights_id1_to_id6.clamp_min(1e-8))).sum(dim=-1)
         entropy_id6 = -(weights_id6_to_id1 * torch.log(weights_id6_to_id1.clamp_min(1e-8))).sum(dim=-1)
         attention_entropy = 0.5 * (entropy_id1.mean(dim=-1) + entropy_id6.mean(dim=-1))
+        votes_id1 = _rotate_double_angle(b0_vector[:, None, :], deviation_id1)
+        votes_id6 = _rotate_double_angle(b0_vector[:, None, :], deviation_id6)
         return {
             "vector": vector,
             "vector_raw": vector_raw,
