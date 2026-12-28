@@ -1,0 +1,128 @@
+{
+  "version": "sel_l_reference_round_v1",
+  "created_date": "2026-12-28",
+  "cohort": "retrospective",
+  "seed": 42,
+  "candidate_pool": {
+    "ACRAN": {
+      "status": "GO_FOR_PILOT",
+      "role": "primary_reference_value_learning"
+    },
+    "L-MARG": {
+      "status": "CONDITIONAL_RESERVE_NOT_ACTIVATED",
+      "role": "interpretable_anchor_selection",
+      "reason": "CPU geometry preflight shows hull-centroid anchor signal, but fixed geometry is not the primary deep-learning module; do not consume the second GPU slot without a separate learning-feasibility check."
+    },
+    "AHEN": {
+      "status": "NOT_SELECTED",
+      "reason": "Same direction-evidence family as ACRAN; avoid two similar GPU experiments."
+    },
+    "COMPONENT_MIL": {
+      "status": "NO_GO",
+      "reason": "Natural retrospective large-hijack negatives are absent; REF-CARE hard-hijack sampling remains 0/8."
+    }
+  },
+  "data": {
+    "case_level_csv": "local/sel_enc_f2_f4/evaluation/fivefold_case_level.csv",
+    "fixed_gt_csv": "local/phase0/fixed_gt_v1.csv",
+    "fold_csv": "local/phase0/fold_v2.csv",
+    "manifest_csv": "local/phase0/manifest_local_v1.csv",
+    "splits_json": "local/nnunet_preprocessed/Dataset501_EarlyRetroCardiac/splits_final.json",
+    "plans_json": "local/nnunet_preprocessed/Dataset501_EarlyRetroCardiac/nnUNetPlans.json",
+    "preprocessed_dir": "local/nnunet_preprocessed/Dataset501_EarlyRetroCardiac/nnUNetPlans_2d"
+  },
+  "sel_l_checkpoints": {
+    "0": {
+      "path": "local/sel_enc_f0/results_nnunet/SELL_F0/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SELL__nnUNetPlans__2d/fold_0/checkpoint_best.pth",
+      "sha256": "f59b834a6cc7618b4d88d2ddc09a74d4c18091835802d87a4ba45430ba172324"
+    },
+    "1": {
+      "path": "local/sel_enc_f1/results_nnunet/SELL_F1/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SELL__nnUNetPlans__2d/fold_1/checkpoint_best.pth",
+      "sha256": "74b19cd9ede9d07095332e6df41b84cad8c0470374630b21eb3f46b07ed77064"
+    },
+    "2": {
+      "path": "local/sel_enc_f2_f4/results_nnunet/SELL_F2/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SELL__nnUNetPlans__2d/fold_2/checkpoint_best.pth",
+      "sha256": "511ad306b9dd0645c5eb27e5e89447fc00a760c0f71c5e795580bf8466f63d4c"
+    },
+    "3": {
+      "path": "local/sel_enc_f2_f4/results_nnunet/SELL_F3/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SELL__nnUNetPlans__2d/fold_3/checkpoint_best.pth",
+      "sha256": "2c6e8748810db1d209de3c38651b5411371f0a95fa3f7148f8a5e8924866e9fb"
+    },
+    "4": {
+      "path": "local/sel_enc_f2_f4/results_nnunet/SELL_F4/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SELL__nnUNetPlans__2d/fold_4/checkpoint_best.pth",
+      "sha256": "377301b66a41416a8c566c0d639af443bb54d47b2713e7780561c3c78932173e"
+    }
+  },
+  "feature_extraction": {
+    "decoder_stages": [3, 4, 5],
+    "stage_dims": [256, 128, 64],
+    "n_points_per_structure": 64,
+    "point_geometry_dim": 6,
+    "structure_geometry_dim": 10,
+    "feature_dim": 448,
+    "cache_dir": "local/sel_l_reference_round_v1/features_v1"
+  },
+  "acran": {
+    "d_model": 128,
+    "n_heads": 4,
+    "n_layers": 2,
+    "dropout": 0.1,
+    "epochs": 80,
+    "batch_size": 16,
+    "learning_rate": 0.001,
+    "weight_decay": 0.01,
+    "patience": 12,
+    "inner_val_fold_offset": 1,
+    "num_workers": 0
+  },
+  "global_baseline": {
+    "hidden_dim": 768,
+    "dropout": 0.1,
+    "epochs": 80,
+    "batch_size": 16,
+    "learning_rate": 0.001,
+    "weight_decay": 0.01,
+    "patience": 12
+  },
+  "evaluation": {
+    "bootstrap_n": 10000,
+    "bootstrap_seed": 42,
+    "baseline_name": "SEL-L + B0",
+    "candidate_name": "SEL-L + ACRAN",
+    "card_axis_policy": {
+      "fold_0": "B_card",
+      "folds_1_4": "D_card",
+      "note": "Use the frozen SEL-L evaluation Card axis per case; this preserves the historical SEL-L Card result exactly."
+    },
+    "output_dir": "local/sel_l_reference_round_v1/evaluation"
+  },
+  "lmarg_preflight": {
+    "n_cases": 621,
+    "reference_mae_deg": {
+      "B0": 2.5242,
+      "hull_centroid": 2.2677,
+      "bbox_center": 2.8567,
+      "obb_center": 3.7888,
+      "skeleton_centroid": 4.7197,
+      "dt_centroid": 5.2607,
+      "oracle_anchor_min": 1.0984
+    },
+    "full_mae_deg": {
+      "B0": 2.9392,
+      "hull_centroid": 2.7659,
+      "bbox_center": 3.2208,
+      "obb_center": 4.0585,
+      "skeleton_centroid": 4.8368,
+      "dt_centroid": 5.6164,
+      "oracle_anchor_min": 2.5495
+    },
+    "bootstrap_hull_vs_b0": {
+      "reference_delta_deg": -0.2565,
+      "reference_ci95": [-0.3488, -0.1638],
+      "full_delta_deg": -0.1733,
+      "full_ci95": [-0.2645, -0.0821]
+    },
+    "note": "CPU geometry diagnostic on frozen SEL-L predicted masks; Full values use the frozen SEL-L Card axis policy (Fold 0 B_card, Folds 1-4 D_card) and are comparable to the formal SEL-L Full baseline. Fixed anchors are diagnostic only, not a new deep-learning module."
+  }
+}
+

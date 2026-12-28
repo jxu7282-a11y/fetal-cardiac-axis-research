@@ -534,3 +534,11 @@ Multicenter 442例：外部测试； - Prospective 411例：前瞻测试。
 - **复现**：GT 基线 617/621、MAE 2.2661698270、MedAE 1.7699594066、P95 5.6224361557、max 28.0250293245、>10°/>20° 2/1；E0/HET × Internal 621 / Multicenter 442 / Prospective 411 / External 853 四组合（含 Δ 与 95% CI、Ne/Po 分层、覆盖率与 `pairs_<n>` 无效原因）与原报告逐位一致。
 - **偏差登记**：两张已发表表的内部采样密度不同（G1-1 GT 基线 0.5 px，12-22 预测表 1.0 px）；实现通过 `step_px` 同时保留两者，默认按模式取对应密度。另关键可复现性细节是边界点按 `(y, x)` 行主序交给 KD-tree 以固定距离并列（tie）选择。两种密度下 Case B 结论不变。
 - **归档**：`reports/card_axis_midpoint_tls_reproducible_implementation_v1.md`；逐例产物 `local/midpoint_tls_eval/`（不入 Git）。未训练、未推理、未修改 GT/Fold/Manifest/checkpoint/历史报告。
+
+### 2026-12-29｜SEL-L Reference Axis 专项：历史去重、CPU 预检与候选冻结（未启动 GPU）
+
+- **目标与边界**：在五折 SEL-L 冻结 checkpoint 之上寻找可替代或改进 B0 的 Reference 预测；只使用 Retrospective 621，不访问 Multicenter 442 / Prospective 411，不重训或覆盖 SEL-L。
+- **历史去重与候选**：去重 M1/M1.1、JT-C、HET-ID1-CENTROID、Ridge、REF-P0、M3 等路线；保留 ACRAN（双向解剖 cross-attention + 点对应双角度投票）为唯一 `GO_FOR_PILOT`，L-MARG 仅条件保留，AHEN 避免同族重复，COMPONENT_MIL 因大背景负例不足 `NO-GO`。
+- **CPU 验证**：19 项单测通过；5 折真实 SEL-L 特征 smoke 5/5；621 例 UID/Fold/坐标/checkpoint SHA 审计通过。SEL-L 预测 Mask 纯 B0 Reference MAE 2.5242°、Full 2.9392°；固定 hull-centroid Reference 2.2677°、Full 2.7659°，仅作为几何诊断。
+- **状态**：未启动 GPU smoke 或训练；新增授权 H20 的 UUID 尚未确认。ACRAN 参数 884,226，匹配全局池化基线 882,602。
+- **归档**：`reports/sel_l_reference_exploration_v1.md`；代码 `experiments/SEL_L_REFERENCE/`；本地产物 `local/sel_l_reference_round_v1/`（不入 Git）。未修改 SEL-L checkpoint、GT、Fold、Manifest 或原始数据。
