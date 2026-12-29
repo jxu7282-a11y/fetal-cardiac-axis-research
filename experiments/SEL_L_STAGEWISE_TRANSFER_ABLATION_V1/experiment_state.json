@@ -1,0 +1,126 @@
+{
+  "experiment_id": "SEL_L_STAGEWISE_TRANSFER_ABLATION_V1",
+  "version": "v1",
+  "updated": "2026-12-30",
+  "current_phase": "STAGE1_PREPARED_NOT_STARTED",
+  "gpu_training_started": false,
+  "stages": {
+    "stage1_stagewise": {
+      "priority": 1,
+      "status": "PREPARED_READY_TO_LAUNCH",
+      "fold": 1,
+      "arms": [
+        "W010_S02",
+        "W010_S37",
+        "W010_S07"
+      ],
+      "reused_baseline": "E0R_FOLD1",
+      "fixed_source": {
+        "key": "W010",
+        "side_weight": 0.1,
+        "checkpoint_sha256": "a5cf00307d36d95aae47e5b68131172ee7aeb5d6de98a40316bc420146c35d56"
+      },
+      "gpu_launch_authorized": false,
+      "launch_script": "experiments/SEL_L_STAGEWISE_TRANSFER_ABLATION_V1/run_stage1_fold1.sh",
+      "evaluation_endpoints": [
+        "Card",
+        "ID4/ID5",
+        "Reference",
+        "Full Angle"
+      ],
+      "next_gate": "Only if Stage-1 results support selective Stage 0-2 transfer, consider splitting Stage 0-1 and Stage 2; do not add those arms preemptively."
+    },
+    "stage2_sideloss": {
+      "priority": 2,
+      "status": "LOCKED_WAITING_STAGE1",
+      "fold": 1,
+      "fixed_stage_range": [
+        0,
+        1,
+        2
+      ],
+      "arms": [
+        "W000_S02",
+        "W005_S02",
+        "W010_S02",
+        "W020_S02"
+      ],
+      "reused_arm": "W010_S02",
+      "new_training_arms": [
+        "W000_S02",
+        "W005_S02",
+        "W020_S02"
+      ],
+      "early_side_loss": false,
+      "side_head_transfer": false,
+      "gpu_launch_authorized": false,
+      "historical_reference": "C-3d Fold 0 used full-Encoder transfer and the older fixed-OBB evaluation protocol; reuse as history only and do not rerun."
+    },
+    "stage3_sidehead": {
+      "priority": 3,
+      "status": "CLOSED_HISTORICAL_NO_GO",
+      "historical_arms": [
+        "A",
+        "B",
+        "C"
+      ],
+      "new_training_authorized": false,
+      "reopen_condition": "Requires positive Stage-1 and Stage-2 evidence plus a scientific hypothesis distinct from historical A/B/C."
+    }
+  },
+  "cpu_preflight": {
+    "full_six_arm": {
+      "status": "PASS",
+      "result_file": "local/sel_l_stagewise_transfer_ablation_v1/cpu_preflight/preflight.json",
+      "note": "Preserved compatibility preflight only; Stage-2 arms are not authorized for training."
+    },
+    "stage1_reverify": {
+      "status": "PASS",
+      "result_file": "local/sel_l_stagewise_transfer_ablation_v1/cpu_preflight/stage1_reverify.json"
+    }
+  },
+  "source_distinction": {
+    "controlled_stagewise_source": "W010",
+    "controlled_stagewise_sha256": "a5cf00307d36d95aae47e5b68131172ee7aeb5d6de98a40316bc420146c35d56",
+    "legacy_sell_source": "HETMerged_6ef6",
+    "legacy_sell_sha256": "6ef6e64089a8575a05625623a685c021709730b349e898e1d04a6e8ea01edeb6",
+    "same_checkpoint": false,
+    "note": "Do not use the legacy SEL-L Stage 0-2 run as a same-source Stage baseline for W010 arms."
+  },
+  "gpu_scheduling_rules": {
+    "max_distinct_physical_gpus": 4,
+    "max_experiments_per_idle_gpu": 2,
+    "max_experiments_per_nonidle_gpu": 1,
+    "external_cohorts_sealed": true,
+    "recheck_before_launch": [
+      "nvidia-smi",
+      "GPU UUID",
+      "memory and utilization",
+      "running processes",
+      "CPU and DataLoader load",
+      "disk IO"
+    ]
+  },
+  "final_evaluation_contract": {
+    "retrospective_folds": 5,
+    "multicenter": 442,
+    "prospective": 411,
+    "external_total": 853,
+    "card_methods": [
+      "Skeleton-mid",
+      "Midpoint-TLS"
+    ],
+    "reference_methods": [
+      "B0",
+      "Hull"
+    ],
+    "full_angle_combinations": 4,
+    "doctor_comparisons": [
+      "D7",
+      "D8",
+      "D9",
+      "high_consensus"
+    ],
+    "external_use": "frozen final candidates only; no selection or tuning"
+  }
+}
