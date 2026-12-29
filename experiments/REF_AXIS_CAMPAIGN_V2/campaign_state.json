@@ -52,7 +52,12 @@
     "V10_AHD_Ref": "excluded_duplicate",
     "V11_UAF_Ref": "no_go_simple_gate_cpu_preflight",
     "V12_EVD_Ref": "candidate",
-    "V13_MDN_Ref": "candidate_low_priority"
+    "V13_MDN_Ref": "candidate_low_priority",
+    "V14_REG_Ref": "cpu_preflight_passed_pending_pilot_prereg",
+    "V15_DSS_Ref": "searching_unclaimed",
+    "V16_CGE_Ref": "searching_unclaimed",
+    "V17_SCM_Ref": "searching_unclaimed_overlap_check_required",
+    "V18_OAL_Ref": "searching_unclaimed"
   },
   "cpu_preflight": {
     "uaf_ref": {
@@ -81,13 +86,41 @@
       "oracle_min_hull_e1_mae_deg": 1.8004756561851534,
       "verdict": "NO_GO_PREDECLARED_STOP",
       "next": "no network, no GPU; proceed to EVD-Ref uncertainty discriminability preflight"
+    },
+    "reg_ref": {
+      "status": "DONE",
+      "output": "local/ref_axis_campaign_v2/reg_ref_preflight.json",
+      "tests": "experiments/REF_AXIS_CAMPAIGN_V2/tests/test_reg_ref_preflight.py (5/5)",
+      "rot90_convention": "axis -> axis + 90*k (mod 180); double-angle vector flips sign for odd k",
+      "exact_rot90_max_error_deg": 4.263256414560601e-14,
+      "c4_equivariance_error": 1.0728836059570312e-06,
+      "param_estimate": 1123328,
+      "fold_isolation": "5 folds disjoint, val union 621 unique",
+      "verdict": "CPU_PREFLIGHT_PASSED; GPU pilot requires pre-registration + GPU re-check"
     }
   },
   "next_steps": [
-    "EVD-Ref uncertainty discriminability preflight (CPU): is there a per-case signal predicting when ACRAN beats hull?",
-    "Only if that signal exists: implement minimal EVD-Ref + unit tests + Fold 1 pilot on GPU 1",
-    "MSDA-Ref / HARM-Ref / SCP-Ref remain candidates requiring CPU falsification first"
+    "Write pre-registration for V14 REG-Ref Fold-1 pilot (inner Fold 2, seed 42, <=80 epochs, patience 12)",
+    "Re-check GPU + session A state before any launch",
+    "Check registry for session A claims; merge if duplicate mechanism",
+    "CPU feasibility for V15 DSS-Ref (Fourier descriptor reconstruction + linear probe)"
   ],
   "gpu_budget_max": 4,
-  "external_cohorts_sealed": true
+  "external_cohorts_sealed": true,
+  "campaign_id": "REF-AXIS-CAMPAIGN-V2",
+  "schema_version": "v2.1",
+  "sessions": {
+    "A": {
+      "name": "REF-AXIS Campaign v2 (parallel conversation)",
+      "branch": "ref-axis-campaign-v2-parallel",
+      "worktree": "local/worktrees/ref_axis_campaign_v2_parallel",
+      "status": "worktree prepared 2026-12-29 16:40-16:49; no experiment files or commits yet"
+    },
+    "B": {
+      "name": "REF-AXIS Campaign v2.1 (this conversation)",
+      "branch": "main",
+      "worktree": "/data5/xjx/zaoyun/data/project1"
+    }
+  },
+  "session_registry": "local/ref_axis_campaign_v2/session_registry/registry.json"
 }

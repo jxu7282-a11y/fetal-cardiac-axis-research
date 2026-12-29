@@ -272,3 +272,86 @@ ps -eo pid,etime,%cpu,cmd | grep -E "python.*train" | grep -v grep
 - 未触碰 ACRAN 的任何文件；未重启、未终止、未覆盖、未重复训练 ACRAN。
 - 未占用 GPU；未启动任何训练；未访问 Multicenter / Prospective。
 - 未处理工作区中其他任务的未提交/冲突文件；本轮仅暂存并提交本报告与 `experiments/REF_AXIS_CAMPAIGN_V2/` 文件；未 push。
+
+---
+
+## 9. Campaign v2.1：双会话协调、统一候选登记与 R1–R4 新候选（2026-12-29 追加）
+
+### 9.1 双会话协调（统一 Campaign ID：REF-AXIS-CAMPAIGN-V2）
+
+| 项目 | 会话 A（Campaign v2） | 会话 B（本会话，Campaign v2.1） |
+|---|---|---|
+| 分支 / 工作区 | `ref-axis-campaign-v2-parallel`，worktree `local/worktrees/ref_axis_campaign_v2_parallel` | `main`，`/data5/xjx/zaoyun/data/project1` |
+| 截至 2026-12-29 17:00 的状态 | worktree 于 16:40–16:49 建立（含 6 个 local 软链接），**无实验文件、无新提交、无锁** | 已建立登记表与锁；本轮完成 V14 CPU 预检 |
+| 统一登记 | `local/ref_axis_campaign_v2/session_registry/registry.json` | 同左 |
+| 锁机制 | `local/ref_axis_campaign_v2/session_registry/locks/<CandidateID>.lock/`（`mkdir` 原子认领） | 已认领 `V14-REG-Ref.lock` |
+
+- **Git 状态**：`HEAD = origin/main = f90f448`（与恢复时一致）；本会话此前两个提交 `fa7821b`、`f90f448` 已在 `origin/main`。工作区其他任务的 `M`/`UU`（`docs/project/README_项目文档索引.md`）保持原样。
+- **GPU 状态（启动前复核）**：8×H20-3e 全部空闲（13 MiB / 0%），`nvidia-smi --query-compute-apps` 无进程；`ps` 无训练进程；无 tmux/screen 会话。
+- **协调规则**：同一候选只由认领会话实现与实验；共享文件（本报告、`campaign_state.json`）写入前先检查 `git status`/锁；GPU 启动前必须重新核对；最多 4 张物理 GPU；不得终止/修改其他进程。
+
+### 9.2 统一候选登记表（摘要；完整字段见 `registry.json`）
+
+| Candidate ID | Method | Mechanism | Owner | Status | Git commit | Report | GPU | Conclusion |
+|---|---|---|---|---|---|---|---|---|
+| HIST-ACRAN | ACRAN v1.1 | B0 锚定点对应偏差投票 | history | POSITIVE（探索性） | a35b0db | `reports/sel_l_reference_exploration_v1.md` | GPU 1 | Ref 2.4314 vs B0 2.5242；仍差于 hull 2.2677 |
+| HIST-AHEN | AHEN | 多尺度方向证据 + Hough 投票 | history | NO-GO | 87ad778 | 同上 | GPU 1 | Fold1 Ref 2.5888 vs 2.3707 |
+| HIST-LMARG | L-MARG | 学习式锚点选择 | history | NO-GO | 621c6bf | 同上 | CPU | 2.2834 vs hull 2.2677 |
+| HIST-HASAR | HASAR | hull 锚定点集自注意力 | history | NO-GO | 87ad778 | 同上 | CPU | 外层过拟合 |
+| HIST-REFID6SAFE | REF-ID6-SAFE | 心脏锚点选岛 | history | NO-GO | 87ad778 | 同上 | CPU | 0/621 激活 |
+| HIST-COMPONENT-MIL | COMPONENT_MIL | 组件级 MIL | history | NO-GO | 87ad778 | 同上 | CPU | 无自然 hard-hijack 负例 |
+| HIST-GEOM | M1/M1.1、R1–R4、G1、ID1/ID6 头、Side Head、Ridge、REF-P0、REF-CARE、M3 | 历史几何/辅助头/迁移 | history | NO-GO | pre-campaign | `reports/ref_research_v2_historical_audit_and_roadmap_v1.md` | mixed | 全部关闭 |
+| V7-DHV-Ref | DHV-Ref | 固定边界法向/中轴切向投票 | B | NO-GO | f90f448 | 本报告 §4.1 | 无（CPU） | E1 4.3012 vs hull 2.2677 |
+| V11-UAF-Ref | UAF-Ref | hull↔ACRAN 不确定性门控 | B | NO-GO | fa7821b | 本报告 §4 | 无（CPU） | 门控 CI 跨 0 |
+| V1-SCP-Ref | SCP-Ref | 星凸极坐标形状描述子 | 未认领 | SEARCHING | — | 本报告 §3.1 | — | — |
+| V2-MA-Ref | MA-Ref | 学习式中轴表示 | 未认领 | SEARCHING（受阻） | — | 本报告 §3.1 | — | 缺独立医生单轴 GT |
+| V3-OBB-DS | OBB-DS | 解剖坐标系可变形采样 | 未认领 | SEARCHING | — | 本报告 §3.1 | — | — |
+| V4-MSDA-Ref | MSDA-Ref | 多尺度可变形注意力 | 未认领 | SEARCHING | — | 本报告 §3.2 | — | — |
+| V5-STR-Ref | STR-Ref | 7 类解剖 token Set Transformer | 未认领 | SEARCHING | — | 本报告 §3.2 | — | — |
+| V12-EVD-Ref | EVD-Ref | 证据回归 + 弃权 | 未认领 | SEARCHING | — | 本报告 §3.4 | — | — |
+| V13-MDN-Ref | MDN-Ref | von Mises 混合分布 | 未认领 | SEARCHING | — | 本报告 §3.4 | — | — |
+| V6-RRG-Ref | RRG-Ref | 区域关系图 | excluded | NO-GO | — | 本报告 §3.2 | — | 与 Card 轮 RRG 同机制 |
+| V10-AHD-Ref | AHD-Ref | 角度假设分布 | excluded | NO-GO | — | 本报告 §3.3 | — | 与 Card 轮 AHD 同机制 |
+| **V14-REG-Ref** | **REG-Ref（R1）** | **旋转等变解剖表征（C8/E(2) steerable + 双角度等变头 + 旋转一致性损失）** | **B** | **CPU_PREFLIGHT（本轮完成预检）** | 本轮提交 | 本报告 §9.3–9.4 | 无 | 见 §9.4 |
+| V15-DSS-Ref | DSS-Ref（R2） | 双结构轮廓频谱（可学习 Fourier 描述子） | 未认领 | SEARCHING | — | 本报告 §9.3 | — | — |
+| V16-CGE-Ref | CGE-Ref（R3） | 轮廓点图 E(2)/C8 等变消息传递 | 未认领 | SEARCHING | — | 本报告 §9.3 | — | — |
+| V17-SCM-Ref | SCM-Ref（R4） | 频谱形状编码条件化调制 SEL-L 特征 | 未认领 | SEARCHING | — | 本报告 §9.3 | — | 需与 Card 轮 FiLM 排重 |
+| V18-OAL-Ref | OAL-Ref（R4） | 局部→全局方向感知池化（等变角直方图） | 未认领 | SEARCHING | — | 本报告 §9.3 | — | — |
+
+### 9.3 R1–R4 新候选（机制、差异与最小证伪）
+
+| ID | 论文依据 | 核心数学机制 | 网络结构 | 输入 → 输出 | 监督 | 与历史差异 | 失败风险 | 最小证伪实验 |
+|---|---|---|---|---|---|---|---|---|
+| **V14 REG-Ref（R1）** | Cohen & Welling, ICML 2016（arXiv:1602.07576）；Weiler & Cesa, NeurIPS 2019（arXiv:1911.08251）；Worrall et al., CVPR 2017（arXiv:1612.04604）；Cesa et al., ICLR 2022（escnn） | 对 C8/E(2) 群的等变卷积特征；轴角度 α→α+θ 时双角度向量 v=(cos2α, sin2α)→R(2θ)v；训练加入旋转一致性 | SEL-L decoder 特征 + 预测 Mask → C8 steerable 卷积（群正则表示）→ 空间池化 → 双角度等变头 | 图像/特征+Mask → 2 维双角度向量 | 仅 `manual_ref_axis`（+ 旋转一致性正则，无额外标注） | **历史 D4 是冻结 E0 的 test-time 变换集成**（非等变网络）；ACRAN 是点对应投票；HARM/ORF 并入本候选 | 45° 核插值误差；ID1 小目标；621 例过拟合；等变约束降低表达力 | 先在 CPU 验证角度/群等变约定（已做，§9.4），再 Fold1 内层/外层 pilot 对比同参数量非等变基线 |
+| **V15 DSS-Ref（R2）** | Zahn & Roskies, IEEE Trans. Comput. 1972（DOI 10.1109/TC.1972.5008974）；Belongie et al., TPAMI 2002（Shape Context） | 轮廓复数 Fourier 描述子（幅度旋转不变、相位携带朝向）→ 可学习形状编码器；两结构编码器 + 融合 | 轮廓采样 → FD 序列 → 1D 卷积/注意力编码 → 与 SEL-L 特征融合 → 双角度头 | 预测 Mask 轮廓 + 特征 → 双角度 | 仅 `manual_ref_axis` | Card 轮 Fourier M02/M03 是固定几何公式（Card 轴）；M04/M05 是边界/弦投影；本候选为可学习双结构频谱表征 | 轮廓噪声/断裂；FD 截断阶数选择；可能与固定几何强相关 | CPU：FD 描述子重建误差 + 与 target 的互信息/线性探针；通过才实现网络 |
+| **V16 CGE-Ref（R3）** | Satorras et al., ICML 2021（EGNN, arXiv:2102.09844）；Deng et al., CVPR 2021（Vector Neurons） | 以 ID1/ID6 轮廓点为图节点，E(2)/C8 等变消息传递，输出等变双角度向量 | 轮廓图（坐标+特征）→ 等变 GNN → 双角度头 | 轮廓点集 + 特征 → 双角度 | 仅 `manual_ref_axis` | ACRAN 用固定 64 点采样+注意力投票；本候选为等变图消息传递，无 B0 锚定投票 | 图构建成本；点采样方差；小数据过拟合 | CPU：等变 GNN 前向/反向 + 小样本过拟合测试 |
+| **V17 SCM-Ref（R4）** | Perez et al., AAAI 2018（FiLM, arXiv:1709.07871） | 用频谱形状编码生成 channel-wise scale/shift，调制 SEL-L decoder 特征后再回归轴 | 形状编码器 → FiLM 参数 → 调制特征 → 双角度头 | Mask 轮廓编码 + 特征 → 双角度 | 仅 `manual_ref_axis` | **需与 Card 轮 FiLM 排重**（Card 轮 FiLM 用区域上下文）；本候选条件为频谱形状码 | 与 Card FiLM 机制重叠风险；调制可能破坏分割特征 | 先做机制差异审查；不通过则合并/排除 |
+| **V18 OAL-Ref（R4）** | 方向直方图池化/可解释方向通道（与 Harmonic/Steerable 特征配套） | 对方向通道做局部→全局的角度直方图池化（等变角分布），再做双角度回归 | 方向特征 → 局部角直方图 → 全局聚合 → 双角度头 | 方向特征 → 双角度 | 仅 `manual_ref_axis` | 与 REG-Ref 共用等变前端但池化不同；需与 V14 做消融区分 | 与 V14 机制重叠；可能被视为换名 | 作为 V14 的消融分支，不单独认领 |
+
+### 9.4 V14 REG-Ref CPU 预检结果（本轮，CPU-only，无训练）
+
+脚本：`experiments/REF_AXIS_CAMPAIGN_V2/cpu_preflight_reg_ref.py`；结果：`local/ref_axis_campaign_v2/reg_ref_preflight.json`；测试：`experiments/REF_AXIS_CAMPAIGN_V2/tests/test_reg_ref_preflight.py`（5/5 通过）。
+
+| 检查项 | 结果 | 判定 |
+|---|---|---|
+| 真实 Mask 旋转约定（np.rot90 k=1..3，20 例×3） | max 误差 `4.3e-14°`；角度 α→α+90k（mod 180） | 通过 |
+| 双角度向量变换（v=(cos2α,sin2α)） | max 误差 `1.7e-15`；奇数 k 时 v→−v | 通过 |
+| 任意角度旋转（cv2 30°/45°，20 例） | 平均 `0.054°`，最大 `1.02°`（插值误差量级） | 通过 |
+| C4 群卷积等变（随机特征） | shift+1 误差 `1.1e-6`；shift−1 误差 `3.01` | 通过（群位移方向确定） |
+| 双角度头在 90° 旋转下的符号翻转 | 误差 `3.2e-8` | 通过 |
+| 参数量/显存估计（464 输入通道、C8、base 64、3 层 3×3） | 约 `1.12M` 参数；128×128 激活 `32 MiB`/张量（反向约 192 MiB） | 可行 |
+| 五折隔离审计（Dataset501 `splits_final.json`） | 5 折 train/val 重叠 0；val 并集 621 且唯一 | 通过 |
+
+**预检结论：** 数学与工程约定（坐标系、y 轴方向、180° 周期、双角度向量、群等变位移、五折隔离）已验证通过，具备进入 **GPU Pilot** 的前置条件；但按 v2.1 协议，下一步仍需先写出 **Fold 1 内层/外层 pilot 的预注册假设与停止条件**，并在启动前重新核对 GPU 与另一会话状态。
+
+**已知未解问题（进入 pilot 前必须解决）：**
+1. 45° 旋转核的插值误差与 C8 vs C4 的收益差异（需先做 C4 pilot 对照或直接实现 C8 核采样）；
+2. ID1（胸椎）Mask 面积极小（数十像素），等变特征下采样后可能丢失 → 需设计小目标保持路径；
+3. 与 ACRAN 的关系：REG-Ref 是否在相同 SEL-L 特征上独立训练（主实验），以及是否与 ACRAN 叠加（次要实验）——不得用外层 OOF 选择。
+
+### 9.5 v2.1 下一步（按协议）
+
+1. 完成 V14 REG-Ref 的 **pilot 预注册**（Fold 1 外层、Fold 2 内层、seed 42、≤80 epoch、patience 12），并检查 GPU 与 A 会话状态；
+2. 同步 `local/ref_axis_campaign_v2/session_registry/registry.json`，等待会话 A 认领/更新候选；
+3. 对 V15 DSS-Ref 做 CPU 可行性（FD 重建 + 线性探针），决定是否认领；
+4. 全部结论只写本报告与 `campaign_state.json`，不新建重复报告。
