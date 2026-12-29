@@ -2,7 +2,7 @@
 
 **日期：** 2026-12-30
 
-**状态：** Stage 1 已准备并完成 CPU 复核；Stage 2 锁定；Stage 3 维持历史 NO-GO；尚未启动 GPU 训练
+**状态：** Stage 1 正在运行（GPU 4/5，3 个训练进程）；Stage 2 锁定；Stage 3 维持历史 NO-GO
 
 **主代码目录：** `experiments/SEL_L_STAGEWISE_TRANSFER_ABLATION_V1/`
 
@@ -74,6 +74,7 @@
 - 复用既有 E0-R Fold 1 对照，不重复训练。
 - 固定中孕源 W010、早孕 E0-R 初始化、训练配置与 seed。
 - 完成后评价 Card、ID4/ID5、Reference 与 Full Angle；只有结果支持 Stage 0–2 的选择性迁移，才考虑细分 Stage 0–1 与 Stage 2，不预先增加实验。
+- 当前运行分配：GPU 4 并行 `W010_S02`、`W010_S37`；GPU 5 运行 `W010_S07`，总物理 GPU 数 2。首 epoch 耗时 `78.16–89.03 s`，预计完成时间为 `09:08–10:03`，无法在 09:00 前完成，因此未采用单卡三并发。
 
 ### 3.2 第二优先级：SideLoss Ablation（Stage 1 完成后才解锁）
 
@@ -145,4 +146,4 @@ Stage 1 三臂定向复核：`local/sel_l_stagewise_transfer_ablation_v1/cpu_pre
 - Phase 1 分阶段门控配置：完成；Stage 1 启动脚本：`experiments/SEL_L_STAGEWISE_TRANSFER_ABLATION_V1/run_stage1_fold1.sh`。
 - Phase 2 CPU 预检：完整六臂 PASS；Stage 1 三臂定向复核 PASS。
 - 实验状态文件：`experiments/SEL_L_STAGEWISE_TRANSFER_ABLATION_V1/experiment_state.json`。
-- GPU 训练：**未启动**。Stage 1 状态为 `PREPARED_READY_TO_LAUNCH`；Stage 2 为 `LOCKED_WAITING_STAGE1`；Stage 3 为 `CLOSED_HISTORICAL_NO_GO`。
+- GPU 训练：**Stage 1 运行中**。启动时间 `2026-12-30 02:37:51`；`W010_S02`（PID 2230764，GPU 4）、`W010_S37`（PID 2230768，GPU 4）、`W010_S07`（PID 2230766，GPU 5）；三臂均已正常进入 Epoch 1。Stage 2 仍为 `LOCKED_WAITING_STAGE1`；Stage 3 仍为 `CLOSED_HISTORICAL_NO_GO`。

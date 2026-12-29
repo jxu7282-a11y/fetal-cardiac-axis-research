@@ -2,12 +2,12 @@
   "experiment_id": "SEL_L_STAGEWISE_TRANSFER_ABLATION_V1",
   "version": "v1",
   "updated": "2026-12-30",
-  "current_phase": "STAGE1_PREPARED_NOT_STARTED",
-  "gpu_training_started": false,
+  "current_phase": "STAGE1_RUNNING",
+  "gpu_training_started": true,
   "stages": {
     "stage1_stagewise": {
       "priority": 1,
-      "status": "PREPARED_READY_TO_LAUNCH",
+      "status": "RUNNING",
       "fold": 1,
       "arms": [
         "W010_S02",
@@ -20,8 +20,59 @@
         "side_weight": 0.1,
         "checkpoint_sha256": "a5cf00307d36d95aae47e5b68131172ee7aeb5d6de98a40316bc420146c35d56"
       },
-      "gpu_launch_authorized": false,
+      "gpu_launch_authorized": true,
       "launch_script": "experiments/SEL_L_STAGEWISE_TRANSFER_ABLATION_V1/run_stage1_fold1.sh",
+      "launch_decision": {
+        "single_gpu_three_way_finish_before_0900": false,
+        "reason": "Historical single-arm time is 6.70-7.47 h; only about 6.5 h remained before 09:00; first-epoch rates predict finishes at 09:08-10:03.",
+        "max_experiments_per_gpu": 2,
+        "physical_gpus_used": 2,
+        "allocation": {
+          "4": "W010_S02, W010_S37",
+          "5": "W010_S07"
+        }
+      },
+      "launch_records": [
+        {
+          "arm_id": "W010_S02",
+          "gpu_index": 4,
+          "gpu_uuid": "GPU-711e2a61-a407-7e23-3d36-a36bcfbd7fd2",
+          "launcher_pid": 2230742,
+          "training_pid": 2230764,
+          "start_time": "2026-12-30T02:37:51+08:00",
+          "first_epoch_seconds": 87.67,
+          "estimated_finish_first_epoch": "2026-12-30T09:56:00+08:00",
+          "log": "local/sel_l_stagewise_transfer_ablation_v1/stage1_logs/W010_S02.log",
+          "checkpoint_dir": "local/sel_l_stagewise_transfer_ablation_v1/results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SEL_Abl_W010_S02__nnUNetPlans__2d/fold_1",
+          "status": "RUNNING"
+        },
+        {
+          "arm_id": "W010_S37",
+          "gpu_index": 4,
+          "gpu_uuid": "GPU-711e2a61-a407-7e23-3d36-a36bcfbd7fd2",
+          "launcher_pid": 2230743,
+          "training_pid": 2230768,
+          "start_time": "2026-12-30T02:37:51+08:00",
+          "first_epoch_seconds": 89.03,
+          "estimated_finish_first_epoch": "2026-12-30T10:03:00+08:00",
+          "log": "local/sel_l_stagewise_transfer_ablation_v1/stage1_logs/W010_S37.log",
+          "checkpoint_dir": "local/sel_l_stagewise_transfer_ablation_v1/results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SEL_Abl_W010_S37__nnUNetPlans__2d/fold_1",
+          "status": "RUNNING"
+        },
+        {
+          "arm_id": "W010_S07",
+          "gpu_index": 5,
+          "gpu_uuid": "GPU-7e06d3e5-053f-20cc-6a48-244f5b29c78d",
+          "launcher_pid": 2230744,
+          "training_pid": 2230766,
+          "start_time": "2026-12-30T02:37:51+08:00",
+          "first_epoch_seconds": 78.16,
+          "estimated_finish_first_epoch": "2026-12-30T09:08:00+08:00",
+          "log": "local/sel_l_stagewise_transfer_ablation_v1/stage1_logs/W010_S07.log",
+          "checkpoint_dir": "local/sel_l_stagewise_transfer_ablation_v1/results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SEL_Abl_W010_S07__nnUNetPlans__2d/fold_1",
+          "status": "RUNNING"
+        }
+      ],
       "evaluation_endpoints": [
         "Card",
         "ID4/ID5",
