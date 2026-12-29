@@ -288,6 +288,7 @@ ps -eo pid,etime,%cpu,cmd | grep -E "python.*train" | grep -v grep
 
 - **Git 状态**：`HEAD = origin/main = f90f448`（与恢复时一致）；本会话此前两个提交 `fa7821b`、`f90f448` 已在 `origin/main`。工作区其他任务的 `M`/`UU`（`docs/project/README_项目文档索引.md`）保持原样。
 - **GPU 状态（启动前复核）**：8×H20-3e 全部空闲（13 MiB / 0%），`nvidia-smi --query-compute-apps` 无进程；`ps` 无训练进程；无 tmux/screen 会话。
+- **跨会话观察**：会话 A 于 17:09–17:42 在其 worktree 中新建 DAMR-Ref（多尺度可变形注意力 + 双潜锚点，V4 的落地实现）；登记表已将 V4 归属改为 A、状态 CPU_PREFLIGHT，B 不重复该机制。双方 `local/ref_axis_campaign_v2` 已通过软链接共享同一 registry/locks。
 - **协调规则**：同一候选只由认领会话实现与实验；共享文件（本报告、`campaign_state.json`）写入前先检查 `git status`/锁；GPU 启动前必须重新核对；最多 4 张物理 GPU；不得终止/修改其他进程。
 
 ### 9.2 统一候选登记表（摘要；完整字段见 `registry.json`）
@@ -306,7 +307,7 @@ ps -eo pid,etime,%cpu,cmd | grep -E "python.*train" | grep -v grep
 | V1-SCP-Ref | SCP-Ref | 星凸极坐标形状描述子 | 未认领 | SEARCHING | — | 本报告 §3.1 | — | — |
 | V2-MA-Ref | MA-Ref | 学习式中轴表示 | 未认领 | SEARCHING（受阻） | — | 本报告 §3.1 | — | 缺独立医生单轴 GT |
 | V3-OBB-DS | OBB-DS | 解剖坐标系可变形采样 | 未认领 | SEARCHING | — | 本报告 §3.1 | — | — |
-| V4-MSDA-Ref | MSDA-Ref | 多尺度可变形注意力 | 未认领 | SEARCHING | — | 本报告 §3.2 | — | — |
+| V4-MSDA-Ref | MSDA-Ref → **DAMR-Ref（会话 A）** | 多尺度可变形注意力 + 双潜锚点（零位移=B0） | **A** | **CPU_PREFLIGHT**（A 工作区 17:09–17:42 已建 damr_*.py） | 未提交 | 本报告 §3.2 | 尚未 | A 实现中；B 不重复 |
 | V5-STR-Ref | STR-Ref | 7 类解剖 token Set Transformer | 未认领 | SEARCHING | — | 本报告 §3.2 | — | — |
 | V12-EVD-Ref | EVD-Ref | 证据回归 + 弃权 | 未认领 | SEARCHING | — | 本报告 §3.4 | — | — |
 | V13-MDN-Ref | MDN-Ref | von Mises 混合分布 | 未认领 | SEARCHING | — | 本报告 §3.4 | — | — |
