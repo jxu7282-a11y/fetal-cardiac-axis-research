@@ -2,8 +2,24 @@
   "experiment_id": "SEL_L_STAGEWISE_TRANSFER_ABLATION_V1",
   "version": "v1",
   "updated": "2026-12-30",
-  "current_phase": "STAGE1_RUNNING",
+  "current_phase": "STAGE1_AND_STAGE2_RUNNING_USER_OVERRIDE",
   "gpu_training_started": true,
+  "active_gpu_allocation": {
+    "4": [
+      "W010_S02",
+      "W010_S37"
+    ],
+    "5": [
+      "W010_S07",
+      "W000_S02"
+    ],
+    "6": [
+      "W005_S02"
+    ],
+    "7": [
+      "W020_S02"
+    ]
+  },
   "stages": {
     "stage1_stagewise": {
       "priority": 1,
@@ -83,7 +99,7 @@
     },
     "stage2_sideloss": {
       "priority": 2,
-      "status": "LOCKED_WAITING_STAGE1",
+      "status": "RUNNING_BY_USER_OVERRIDE",
       "fold": 1,
       "fixed_stage_range": [
         0,
@@ -104,7 +120,44 @@
       ],
       "early_side_loss": false,
       "side_head_transfer": false,
-      "gpu_launch_authorized": false,
+      "gpu_launch_authorized": true,
+      "gate_override": "At 2026-12-30 03:08 the user explicitly instructed filling the remaining GPU-5 slot and idle GPUs 6-7 while Stage 1 is still running. SideHead remains closed.",
+      "launch_script": "experiments/SEL_L_STAGEWISE_TRANSFER_ABLATION_V1/run_stage2_fold1.sh",
+      "launch_records": [
+        {
+          "arm_id": "W000_S02",
+          "gpu_index": 5,
+          "gpu_uuid": "GPU-7e06d3e5-053f-20cc-6a48-244f5b29c78d",
+          "launcher_pid": 2403291,
+          "training_pid": 2403299,
+          "start_time": "2026-12-30T03:12:31+08:00",
+          "log": "local/sel_l_stagewise_transfer_ablation_v1/stage2_logs/W000_S02.log",
+          "checkpoint_dir": "local/sel_l_stagewise_transfer_ablation_v1/results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SEL_Abl_W000_S02__nnUNetPlans__2d/fold_1",
+          "status": "RUNNING"
+        },
+        {
+          "arm_id": "W005_S02",
+          "gpu_index": 6,
+          "gpu_uuid": "GPU-895a017d-5c3f-abf9-d43f-0bc49a484c44",
+          "launcher_pid": 2392161,
+          "training_pid": 2392185,
+          "start_time": "2026-12-30T03:08:16+08:00",
+          "log": "local/sel_l_stagewise_transfer_ablation_v1/stage2_logs/W005_S02.log",
+          "checkpoint_dir": "local/sel_l_stagewise_transfer_ablation_v1/results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SEL_Abl_W005_S02__nnUNetPlans__2d/fold_1",
+          "status": "RUNNING"
+        },
+        {
+          "arm_id": "W020_S02",
+          "gpu_index": 7,
+          "gpu_uuid": "GPU-a2edf374-bd80-aea4-c6fe-da8ec4ce38cf",
+          "launcher_pid": 2392162,
+          "training_pid": 2392183,
+          "start_time": "2026-12-30T03:08:17+08:00",
+          "log": "local/sel_l_stagewise_transfer_ablation_v1/stage2_logs/W020_S02.log",
+          "checkpoint_dir": "local/sel_l_stagewise_transfer_ablation_v1/results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SEL_Abl_W020_S02__nnUNetPlans__2d/fold_1",
+          "status": "RUNNING"
+        }
+      ],
       "historical_reference": "C-3d Fold 0 used full-Encoder transfer and the older fixed-OBB evaluation protocol; reuse as history only and do not rerun."
     },
     "stage3_sidehead": {
@@ -123,7 +176,7 @@
     "full_six_arm": {
       "status": "PASS",
       "result_file": "local/sel_l_stagewise_transfer_ablation_v1/cpu_preflight/preflight.json",
-      "note": "Preserved compatibility preflight only; Stage-2 arms are not authorized for training."
+      "note": "Preserved compatibility preflight; Stage-2 training was subsequently unlocked by explicit user instruction."
     },
     "stage1_reverify": {
       "status": "PASS",
