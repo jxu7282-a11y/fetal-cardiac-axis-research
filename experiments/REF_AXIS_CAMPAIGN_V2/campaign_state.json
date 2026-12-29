@@ -1,0 +1,73 @@
+{
+  "campaign": "REF_AXIS_CAMPAIGN_V2",
+  "updated": "2026-12-29",
+  "git": {
+    "head": "87ad7786848e5a8f2571f40f5cebce9ded808d51",
+    "origin_main": "87ad7786848e5a8f2571f40f5cebce9ded808d51",
+    "branch": "main"
+  },
+  "acran_audit": {
+    "classification": "COMPLETE",
+    "five_fold": true,
+    "oof_eval_complete": true,
+    "checkpoint_sha256": {
+      "fold_0": "793a29512eaab9d06f8557885ae62402b5202cbb5814af704cf72b25ec1441ab",
+      "fold_1": "453d0cbafbe4a75a9ea0dd999a1490eca3eaf54872e437ac9d748a050017ce2e",
+      "fold_2": "80bed00f62c8bc8775341459ed178ea82a27b7cf8a05f8088471d615e2f2e655",
+      "fold_3": "afc8f6199e02f150bac19225dc16f7332562b84c45a1c5effa98b616a0b056b3",
+      "fold_4": "64e02269ee3ee4d4f127c16b847ffa8f44844302f3f833c20a057bca0ef5773a"
+    },
+    "epochs_run": {
+      "fold_0": 23,
+      "fold_1": 25,
+      "fold_2": 22,
+      "fold_3": 14,
+      "fold_4": 22
+    },
+    "best_epoch": {
+      "fold_0": 11,
+      "fold_1": 13,
+      "fold_2": 10,
+      "fold_3": 2,
+      "fold_4": 10
+    },
+    "early_stopping_patience": 12,
+    "max_epochs": 80
+  },
+  "gpu": {
+    "idle": true,
+    "gpus": 8,
+    "model": "NVIDIA H20-3e"
+  },
+  "candidate_pool_v2": {
+    "V1_SCP_Ref": "candidate",
+    "V2_MA_Ref": "deferred_missing_gt",
+    "V3_OBB_DS": "candidate",
+    "V4_MSDA_Ref": "candidate",
+    "V5_STR_Ref": "candidate",
+    "V6_RRG_Ref": "excluded_duplicate",
+    "V7_DHV_Ref": "priority_cpu_probe_next",
+    "V8_HARM_Ref": "candidate",
+    "V9_ORF_Ref": "candidate",
+    "V10_AHD_Ref": "excluded_duplicate",
+    "V11_UAF_Ref": "no_go_simple_gate_cpu_preflight",
+    "V12_EVD_Ref": "candidate",
+    "V13_MDN_Ref": "candidate_low_priority"
+  },
+  "cpu_preflight": {
+    "uaf_ref": {
+      "status": "DONE",
+      "output": "local/ref_axis_campaign_v2/uaf_ref_preflight.json",
+      "oracle_headroom_vs_hull_deg": 0.35714615235015645,
+      "simple_gate_vs_hull_ci_crosses_zero": true,
+      "verdict": "NO-GO_SIMPLE_GEOMETRIC_GATE"
+    }
+  },
+  "next_steps": [
+    "DHV-Ref CPU falsification probe (fixed direction-field + Hough voting vs hull)",
+    "EVD-Ref uncertainty discriminability preflight",
+    "Only after CPU preflight pass: implement model + unit tests + Fold 1 pilot on GPU 1"
+  ],
+  "gpu_budget_max": 4,
+  "external_cohorts_sealed": true
+}
