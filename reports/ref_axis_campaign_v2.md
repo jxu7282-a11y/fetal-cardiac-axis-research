@@ -78,7 +78,7 @@
 | 历史实验排重 | 已完成 | `reports/ref_research_v2_historical_audit_and_roadmap_v1.md`；本报告 §2 | 只按 §2 排重表执行 |
 | 文献检索 | 已完成（v1）；v2 新机制核验 未开始 | `reports/reference_axis_transfer_reassessment_literature_review_v1.md`（16 条 DOI 已核验）；本报告 §3 引用 | 对 §3 中标注“待核验”的条目逐条核验 DOI/官方实现 |
 | 候选方法池 | 进行中（本轮新增 v2 池，见 §3，11 个可评估 + 2 个排除） | 本报告 §3 | 从 §3 排序前 2 项开始 CPU 预检 |
-| CPU 预检 | 进行中（UAF-Ref 完成，结论见 §4） | `experiments/REF_AXIS_CAMPAIGN_V2/cpu_preflight_uaf.py`；`local/ref_axis_campaign_v2/uaf_ref_preflight.json` | 对 DHV-Ref 做 CPU 证伪探针，再决定是否实现 |
+| CPU 预检 | 进行中：UAF-Ref（§4）与 DHV-Ref（§4.1）均已完成并 NO-GO | `cpu_preflight_uaf.py`、`cpu_probe_dhv.py`；`local/ref_axis_campaign_v2/*.json` | EVD-Ref 不确定性判别性预检（§5 第 3 步） |
 | 模型实现 | 未开始（v2 新模块）；v1 已实现的 ACRAN/Global 已归档 | `experiments/SEL_L_REFERENCE/model.py` | 待 CPU 预检通过后实现 |
 | GPU Pilot | 未开始（v2）；ACRAN/AHEN 已完成 | 无进程、GPU 空闲 | 需 CPU 预检通过且用户授权 |
 | 五折评价 | 未开始（v2）；ACRAN 五折已完成 | 见 §0.3 | 新候选 pilot 通过后冻结五折 |
@@ -140,7 +140,7 @@
 
 | # | 候选 | 论文依据 | 机制摘要 | 与历史的实质差异 | 数据/监督 | 成本 | 判定 |
 |---|---|---|---|---|---|---|---|
-| V7 | **DHV-Ref**（Deep Hough line voting） | Han et al., TPAMI 2021（Deep Hough Transform for Semantic Line Detection, arXiv:2003.04838） | 在 decoder 特征上预测密集方向/偏移场，经可微 Hough 累积到 (θ,ρ) 空间取期望 | ACRAN 投票的是“跨结构点对应偏差”；DHV-Ref 不依赖 ID1–ID6 配对，直接对线参数空间投票 | 冻结 SEL-L 特征 + 预测 Mask | 低（+~0.3M） | **优先（可先 CPU 证伪）** |
+| V7 | **DHV-Ref**（Deep Hough line voting） | Han et al., TPAMI 2021（Deep Hough Transform for Semantic Line Detection, arXiv:2003.04838） | 在 decoder 特征上预测密集方向/偏移场，经可微 Hough 累积到 (θ,ρ) 空间取期望 | ACRAN 投票的是“跨结构点对应偏差”；DHV-Ref 不依赖 ID1–ID6 配对，直接对线参数空间投票 | 冻结 SEL-L 特征 + 预测 Mask | 低（+~0.3M） | **固定探针 NO-GO（§4.1）；不实现网络** |
 | V8 | **HARM-Ref**（harmonic/orientation-equivariant features） | Worrall et al., CVPR 2017（Harmonic Networks, arXiv:1612.04604） | 用角度谐波（order-2）等变卷积/特征表示学习轴向 | 历史 D4 是离散 4 旋转几何实验（NO-GO）；本候选为连续谐波等变、可学习、作用于特征 | 冻结 SEL-L 特征 | 中 | 候选 |
 | V9 | **ORF-Ref**（oriented response / active rotating filters） | Zhou et al., CVPR 2017（ORN, arXiv:1701.01833）；Jeon & Kim, CVPR 2017（ARF） | 方向选择性卷积核实现旋转鲁棒的方向表征 | 同上，为 ORN/ARF 路线而非 D4 离散群 | 冻结 SEL-L 特征 | 中 | 候选（与 V8 二选一） |
 | V10 | **AHD-Ref**（angular hypothesis distribution） | 离散角度假设分布（受 Hough/方向 bin 启发） | K=36 个轴向 bin 分布，取期望方向 | **与 Card 轮 AHD 同机制** | — | 低 | **排除（换名重复）** |
@@ -186,17 +186,37 @@
 - **结论：** 仅凭现有轴间几何量（分歧、相对 B0/Card 的差）**无法**学到稳定优于 hull 的门控；UAF-Ref 若继续，必须由深度分支输出**新的逐病例不确定性信号**（如 von Mises 精度 / evidential 证据量），不能只用后处理几何特征。
 - **判定：** UAF-Ref 的“几何门控”版本 **NO-GO（CPU 预检）**；`EVD-Ref/MDN-Ref` 形式仍可作为下一候选，但需先证明其不确定性可区分“ACRAN 更好 vs hull 更好”的病例。
 
----
+
+### 4.1 DHV-Ref 固定方向场 CPU 证伪探针（2026-12-29 执行 → **NO-GO**）
+
+**脚本：** `experiments/REF_AXIS_CAMPAIGN_V2/cpu_probe_dhv.py`（固定几何方向场，无学习参数，推理不使用 GT）
+**输入：** Retrospective 621 冻结 SEL-L 预测 Mask；UID 与有效集合与冻结 hull 表逐例一致（621/621）
+**输出：** `local/ref_axis_campaign_v2/dhv_ref_probe.json`、`local/ref_axis_campaign_v2/dhv_ref_cases.csv`
+**预声明主探针：** E1 = ID6 边界法向投票，以椎体质心为权心（σ = 0.25·R6，R6 = √(A6/π)）；E2（全边界法向投票）与 E3（ID6 中轴骨架近椎体端切向）为预声明敏感性对照，均不参与通过判定。
+
+| 估计器 | Ref MAE | MedAE | P95 | 有效 | >10° | Full MAE (N=616) | vs hull Δ [95% CI] | 改善/恶化 |
+|---|---:|---:|---:|---:|---:|---:|---|---|---|
+| 冻结 hull-centroid（基准） | 2.2677° | 1.6969° | 5.5712° | 621/621 | 6 | 2.7659° | — | — |
+| **E1 后壁法向投票（主探针）** | **4.3012°** | 3.4909° | 10.7625° | 621/621 | 38 | 4.6525° | **+2.0335 [1.7355, 2.3441]** | 170 / 451 |
+| E2 全边界法向投票（敏感性） | 23.4787° | 16.4398° | 73.7413° | 621/621 | 425 | 17.7096° | +21.2110 [19.5314, 22.9696] | 45 / 576 |
+| E3 中轴骨架切向（敏感性） | 52.2216° | 78.1202° | 89.1200° | 621/621 | 478 | 12.8634° | +49.9539 [47.0337, 52.8581] | 29 / 592 |
+
+- **逐折一致性：** E1 在全部 5 折均劣于 hull（E1/hull MAE：Fold0 4.5546/2.0023、Fold1 3.3384/2.0157、Fold2 3.7271/2.3770、Fold3 4.8079/2.4419、Fold4 5.0759/2.5038；E1 胜出例数 34/41/41/25/29）。
+- **独立性诊断：** E1 与 hull 的 |误差| Spearman ρ = 0.107，signed error ρ = 0.315 —— 方向场分量与质心几何**并非完全冗余**；但 E1 仅在 170/621（27.4%）例优于 hull，绝对误差过大。
+- **互补性上界（oracle，仅诊断、不可部署）：** min(hull, E1) MAE = 1.8005°（MedAE 1.2552°，P95 4.4713°，>10° 4 例）；预声明等权 blend（hull+E1 轴向平均）= 2.7570°（反而更差）。上界空间存在，但固定方向场无法以任何固定形式利用。
+- **机制审计摘要：** 后壁法向只刻画局部胸壁朝向，与“胸腔→椎体连线”的角度定义并不一致；固定方向场含有与质心独立的分量，但其绝对误差（4.30°）远大于质心几何（2.27°），不能作为独立方向估计使用。可学习方向场此前已由 ACRAN（点级对应投票，正向）与 AHEN（多尺度方向证据+Hough，NO-GO）两次检验，本探针不再支持任何固定/换名版本。
+- **判定：NO-GO（预注册停止条件触发）** —— E1 的 4.3012° 未优于 hull 2.2677°；不实现 DHV-Ref 网络、不启动 Fold pilot、不占用 GPU。
+- **测试：** `experiments/REF_AXIS_CAMPAIGN_V2/tests/test_dhv_probe.py`，8/8 通过（边界法向、旋转条带方向恢复、后壁投票、中轴切向、空成分 NaN、配对 Bootstrap 有效交集）。
 
 ## 5. 下一步（预注册，按顺序）
 
-1. **DHV-Ref CPU 证伪探针**（下一步立即做，纯 CPU）：
-   - 在 Retrospective 621 冻结 SEL-L 预测 Mask 上，用固定（非学习）方向场 + Hough 累积构造线参数估计，与 B0 / hull 比较 Reference MAE；
-   - 判据：若固定 Hough 投票不能接近或超过 hull（`2.2677°`），则不实现神经网络版本，直接 NO-GO（防止实现后空跑 GPU）。
-2. **若 DHV-Ref CPU 探针有信号**：实现 `DHV-Ref` 网络（`experiments/REF_AXIS_CAMPAIGN_V2/model.py`）+ 单元测试 + Fold 1 内层/外层 pilot（GPU 1，≤80 epoch，patience 12）→ 只有外层同时保护 Reference 与 Full 才扩五折。
-3. **EVD-Ref 的不确定性判别性预检**：用现有 ACRAN 特征/输出做“哪个分支更好”的可分性检验（CPU），通过才考虑训练。
-4. **外部封存保持**：Multicenter 442 与 Prospective 411 继续不访问；所有新候选只用 Retrospective 621。
-5. **与 SEL-L + Skeleton-mid 的组合**：所有候选最终评价必须报告与 SEL-L + Skeleton-mid 的组合结果（Final 评价沿用冻结协议）。
+1. ~~DHV-Ref CPU 证伪探针~~ → **已执行，NO-GO（§4.1）**：E1 4.3012° vs hull 2.2677°，停止条件触发；不实现网络、不占 GPU。
+2. ~~UAF-Ref 几何门控~~ → **已执行，NO-GO（§4）**：oracle 上界 −0.357° 但简单/Logistic 门控 CI 跨 0，未超过 hull。
+3. **EVD-Ref 的不确定性判别性预检（CPU，下一步）：** 用现有 ACRAN 输出/特征检验是否存在可区分“ACRAN 优于 hull vs hull 优于 ACRAN”的逐病例信号；无信号则 EVD/MDN 同族不再进入训练。
+4. **若第 3 步有信号：** 实现最小 EVD-Ref 只读模块 + 单元测试 + Fold 1 内层/外层 pilot（GPU 1，≤80 epoch，patience 12），外层同时保护 Reference 与 Full 才扩五折。
+5. **其他候选（MSDA-Ref V4 / HARM-Ref V8 / SCP-Ref V1）** 仅在上述路线终止且有明确新机制假设时启动，且每个候选必须先 CPU 证伪、再决定是否实现。
+6. **外部封存保持**：Multicenter 442 与 Prospective 411 继续不访问；所有新候选只用 Retrospective 621。
+7. **与 SEL-L + Skeleton-mid 的组合**：所有候选最终评价必须报告与 SEL-L + Skeleton-mid 的组合结果（Final 评价沿用冻结协议）。
 
 **预注册门槛（沿用项目既有规矩）：**
 - 外层 Fold 必须同时满足：Reference MAE 改善且 95% CI 不含 0（或至少方向一致并具有头部空间证据）；Full Angle 不显著恶化；有效输出率不下降；>10°/>20° 严重误差不增加。
@@ -211,6 +231,8 @@
 
 ```bash
 CUDA_VISIBLE_DEVICES='' PYTHONPATH=. python3 experiments/REF_AXIS_CAMPAIGN_V2/cpu_preflight_uaf.py
+CUDA_VISIBLE_DEVICES='' PYTHONPATH=. python3 experiments/REF_AXIS_CAMPAIGN_V2/cpu_probe_dhv.py
+CUDA_VISIBLE_DEVICES='' PYTHONPATH=. python3 experiments/REF_AXIS_CAMPAIGN_V2/tests/test_dhv_probe.py
 ```
 
 ACRAN 审计复核（只读）：
@@ -237,8 +259,12 @@ ps -eo pid,etime,%cpu,cmd | grep -E "python.*train" | grep -v grep
 | `reports/ref_axis_campaign_v2.md` | 本报告（唯一主报告） |
 | `experiments/REF_AXIS_CAMPAIGN_V2/__init__.py` | 包初始化 |
 | `experiments/REF_AXIS_CAMPAIGN_V2/cpu_preflight_uaf.py` | UAF-Ref CPU 预检脚本 |
+| `experiments/REF_AXIS_CAMPAIGN_V2/cpu_probe_dhv.py` | DHV-Ref 固定方向场 CPU 证伪探针 |
+| `experiments/REF_AXIS_CAMPAIGN_V2/tests/test_dhv_probe.py` | 探针单元测试（8 项） |
 | `experiments/REF_AXIS_CAMPAIGN_V2/campaign_state.json` | 机读状态（恢复用） |
-| `local/ref_axis_campaign_v2/uaf_ref_preflight.json` | 预检结果（gitignored local） |
+| `local/ref_axis_campaign_v2/uaf_ref_preflight.json` | UAF-Ref 预检结果（gitignored local） |
+| `local/ref_axis_campaign_v2/dhv_ref_probe.json` | DHV-Ref 预检结果（gitignored local） |
+| `local/ref_axis_campaign_v2/dhv_ref_cases.csv` | DHV-Ref 病例级结果（gitignored local） |
 
 ## 8. 保护声明
 

@@ -46,7 +46,7 @@
     "V4_MSDA_Ref": "candidate",
     "V5_STR_Ref": "candidate",
     "V6_RRG_Ref": "excluded_duplicate",
-    "V7_DHV_Ref": "priority_cpu_probe_next",
+    "V7_DHV_Ref": "no_go_fixed_probe_cpu_falsified",
     "V8_HARM_Ref": "candidate",
     "V9_ORF_Ref": "candidate",
     "V10_AHD_Ref": "excluded_duplicate",
@@ -61,12 +61,32 @@
       "oracle_headroom_vs_hull_deg": 0.35714615235015645,
       "simple_gate_vs_hull_ci_crosses_zero": true,
       "verdict": "NO-GO_SIMPLE_GEOMETRIC_GATE"
+    },
+    "dhv_ref": {
+      "status": "DONE",
+      "output": "local/ref_axis_campaign_v2/dhv_ref_probe.json",
+      "cases": "local/ref_axis_campaign_v2/dhv_ref_cases.csv",
+      "primary_estimator": "e1_postwall_normal_vote",
+      "e1_ref_mae_deg": 4.30119539756006,
+      "e1_medae_deg": 3.4909,
+      "e1_p95_deg": 10.7625,
+      "e1_valid": "621/621",
+      "e1_vs_hull_delta_deg": 2.0335,
+      "e1_vs_hull_ci95": [
+        1.7355,
+        2.3441
+      ],
+      "hull_mae_deg": 2.2677128642888307,
+      "e1_better_than_hull_n": 170,
+      "oracle_min_hull_e1_mae_deg": 1.8004756561851534,
+      "verdict": "NO_GO_PREDECLARED_STOP",
+      "next": "no network, no GPU; proceed to EVD-Ref uncertainty discriminability preflight"
     }
   },
   "next_steps": [
-    "DHV-Ref CPU falsification probe (fixed direction-field + Hough voting vs hull)",
-    "EVD-Ref uncertainty discriminability preflight",
-    "Only after CPU preflight pass: implement model + unit tests + Fold 1 pilot on GPU 1"
+    "EVD-Ref uncertainty discriminability preflight (CPU): is there a per-case signal predicting when ACRAN beats hull?",
+    "Only if that signal exists: implement minimal EVD-Ref + unit tests + Fold 1 pilot on GPU 1",
+    "MSDA-Ref / HARM-Ref / SCP-Ref remain candidates requiring CPU falsification first"
   ],
   "gpu_budget_max": 4,
   "external_cohorts_sealed": true
