@@ -14,8 +14,19 @@
       "reason": "Fixed hull-centroid Reference MAE 2.2677 deg; best five-fold learned selector 2.2834 deg (RF geometry gate), six-way learned selection 2.4827 deg. Learned selection does not beat fixed hull, so no second GPU slot."
     },
     "AHEN": {
-      "status": "NOT_SELECTED",
-      "reason": "Same direction-evidence family as ACRAN; avoid two similar GPU experiments."
+      "status": "NO_GO_SINGLE_FOLD_PILOT",
+      "role": "second_gpu_experiment",
+      "reason": "Fold 1 60-epoch GPU 1 pilot selected epoch 10 on inner Fold 2; outer Reference 2.5888 deg vs B0 2.3707 deg and Full 3.2651 deg vs 2.8873 deg. Training degraded after early epochs; no five-fold expansion."
+    },
+    "HASAR": {
+      "status": "NO_GO_CPU_PILOT_OVERFIT",
+      "role": "hull_anchored_set_attention_anchor_refinement",
+      "reason": "CPU Fold 1 pilot (30 epochs, inner Fold 2, best epoch 17) improved inner Reference but overfit: outer Reference 2.0699 deg vs hull 2.0157 deg; Full 3.0118 deg vs hull 2.7743 deg. No GPU run."
+    },
+    "REF-ID6-SAFE": {
+      "status": "NO_SIGNAL_RETROSPECTIVE_SEL_L",
+      "role": "id6_only_heart_anchor_component_selection",
+      "reason": "On SEL-L retrospective OOF masks, 15/621 cases had multiple ID6 components, but the heart-anchor score selected the original largest component in all 15; 0 changed cases and identical metrics. External cohorts remain sealed."
     },
     "COMPONENT_MIL": {
       "status": "NO_GO",
@@ -133,6 +144,72 @@
       "note": "Five-fold OOF CPU audit; learned gate does not beat fixed hull; no second GPU experiment."
     },
     "note": "CPU geometry diagnostic on frozen SEL-L predicted masks; Full values use the frozen SEL-L Card axis policy (Fold 0 B_card, Folds 1-4 D_card) and are comparable to the formal SEL-L Full baseline. Fixed anchors are diagnostic only, not a new deep-learning module."
+  },
+  "post_lmarg_cpu_followup": {
+    "cohort": "retrospective_621_only",
+    "external_cohorts_accessed": false,
+    "geometry_probes": {
+      "best_fixed_pred_reference_mae_deg": {
+        "skeleton_B0": 2.5242,
+        "hull_centroid": 2.2677,
+        "fill_holes_centroid": 2.2619,
+        "fit_ellipse_center": 2.2692,
+        "hull_steiner": 2.3620,
+        "min_enclosing_circle": 3.2519
+      },
+      "rejected_directions": [
+        "ID4/ID5 heart anchor as direct reference axis",
+        "ID1/ID6 PCA or OBB major/minor axes",
+        "rib centroid perpendicular / rib union minor axis",
+        "R4 largest-component foreground centroid",
+        "reflection symmetry of mask or B-mode image",
+        "Card-axis relation as reference residual feature"
+      ],
+      "r4_largest_component_area_reference_mae_deg": 2.2976,
+      "hull_residual_geometry_learnability": {
+        "constant_bias_reference_mae_deg": 2.2479,
+        "ridge_reference_mae_deg": 2.2852,
+        "extra_trees_reference_mae_deg": 2.2767,
+        "random_forest_reference_mae_deg": 2.3277,
+        "note": "No geometry feature model beat the constant offset; not a deployable deep module."
+      },
+      "hull_plus_acran_delta": {
+        "hull_plus_1.0_delta_reference_mae_deg": 2.3542,
+        "hull_plus_0.25_delta_reference_mae_deg": 2.2523,
+        "hull_plus_0.25_delta_vs_hull_ci95": [-0.0363, 0.0058],
+        "note": "CI crosses zero; fixed blending selected on OOF is not a formal result."
+      }
+    },
+    "ahen_pilot": {
+      "outer_fold": 1,
+      "inner_fold": 2,
+      "epochs": 60,
+      "best_epoch": 10,
+      "elapsed_s": 100.14,
+      "outer_reference_mae_deg": 2.5888,
+      "outer_b0_reference_mae_deg": 2.3707,
+      "outer_full_mae_deg": 3.2651,
+      "outer_b0_full_mae_deg": 2.8873,
+      "decision": "NO_GO"
+    },
+    "hasar_pilot": {
+      "outer_fold": 1,
+      "inner_fold": 2,
+      "epochs": 30,
+      "best_epoch": 17,
+      "outer_reference_mae_deg": 2.0699,
+      "outer_hull_reference_mae_deg": 2.0157,
+      "outer_full_mae_deg": 3.0118,
+      "outer_hull_full_mae_deg": 2.7743,
+      "decision": "NO_GO_OVERFIT"
+    },
+    "ref_id6_safe": {
+      "multi_id6_cases": 15,
+      "changed_cases": 0,
+      "b0_reference_mae_deg": 2.5242,
+      "safe_reference_mae_deg": 2.5242,
+      "decision": "INACTIVE_ON_RETROSPECTIVE_SEL_L"
+    }
   }
 }
 
