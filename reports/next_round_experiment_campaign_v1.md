@@ -133,6 +133,7 @@ STAG 异常审计：正式日志显示 Epoch 0 正常、Epoch 1 `train_loss nan`
 | rrg_laea | RRG + LAEA | nnUNetTrainer_CampaignRRG_LAEA | 6 | 2314438 | completed (rc=0) | 0.9261 | `local/campaign_v1/logs/formal_e60_s42_rrg_laea.log` |
 | rrg_ahd | RRG + AHD | nnUNetTrainer_CampaignRRG_AHD | 7 | 2314439 | completed (rc=0) | 0.9288 | `local/campaign_v1/logs/formal_e60_s42_rrg_ahd.log` |
 
+- 6 个单模块均按同一协议运行 60 epoch；日志均到达 `Validation complete`（STAG 的最终 Mean Validation Dice 为 0.0，见 5.1 异常审计），`run_manifest.json` 的 `running` 字段为启动时快照、未在结束后回写；收尾 `ps` 确认 PIDs 1297840–1297845 均已退出。
 - 4 个组合均正常完成 60 epoch，`local/campaign_v1/run_manifest_combos.json` 状态 `completed`、`returncode=0`，完成时间 2026-12-29 03:49:43 CST。
 - 评价协议与单模块一致：`checkpoint_best.pth` + `nnUNetv2_predict --disable_tta` + 固定 GT `local/phase0/fixed_gt_v1.csv` + 官方 `evaluate_mask_dir` + 配对 bootstrap 10,000 次（seed 42）。
 
