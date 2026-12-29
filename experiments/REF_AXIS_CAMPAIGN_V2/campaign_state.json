@@ -53,8 +53,8 @@
     "V11_UAF_Ref": "no_go_simple_gate_cpu_preflight",
     "V12_EVD_Ref": "candidate",
     "V13_MDN_Ref": "candidate_low_priority",
-    "V14_REG_Ref": "cpu_preflight_passed_pending_pilot_prereg",
-    "V15_DSS_Ref": "searching_unclaimed",
+    "V14_REG_Ref": "no_go_gpu_pilot_fold1",
+    "V15_DSS_Ref": "no_go_cpu_preflight",
     "V16_CGE_Ref": "searching_unclaimed",
     "V17_SCM_Ref": "searching_unclaimed_overlap_check_required",
     "V18_OAL_Ref": "searching_unclaimed"
@@ -100,15 +100,14 @@
     }
   },
   "next_steps": [
-    "Write pre-registration for V14 REG-Ref Fold-1 pilot (inner Fold 2, seed 42, <=80 epochs, patience 12)",
-    "Re-check GPU + session A state before any launch",
-    "Check registry for session A claims; merge if duplicate mechanism",
-    "CPU feasibility for V15 DSS-Ref (Fourier descriptor reconstruction + linear probe)"
+    "Read-only review of session A DAMR/AFR/PSF results when committed",
+    "If no candidate beats hull 2.2677, record negative finding and stop (no forced five-fold)",
+    "No GPU work pending for REG-Ref/DSS-Ref"
   ],
   "gpu_budget_max": 4,
   "external_cohorts_sealed": true,
   "campaign_id": "REF-AXIS-CAMPAIGN-V2",
-  "schema_version": "v2.1",
+  "schema_version": "v2.2",
   "sessions": {
     "A": {
       "name": "REF-AXIS Campaign v2 (parallel conversation)",
@@ -122,5 +121,53 @@
       "worktree": "/data5/xjx/zaoyun/data/project1"
     }
   },
-  "session_registry": "local/ref_axis_campaign_v2/session_registry/registry.json"
+  "session_registry": "local/ref_axis_campaign_v2/session_registry/registry.json",
+  "reg_ref": {
+    "status": "NO_GO_PILOT",
+    "outer_fold": 1,
+    "inner_val_fold": 2,
+    "seed": 42,
+    "best_epoch": 6,
+    "epochs_run": 18,
+    "params": 224642,
+    "elapsed_s": 26.35,
+    "checkpoint": "local/ref_axis_campaign_v2/reg_ref_runs/fold_1/fold_1_best.pt",
+    "checkpoint_sha256": "05579b9bc7b266a45a7bfa1561d50bf2085330fbf00d7d14c3dffb3f68066d6d",
+    "outer_ref_mae": 2.3206397323839125,
+    "outer_b0_ref_mae": 2.370654109610064,
+    "outer_hull_ref_mae": 2.015696836633994,
+    "outer_acran_ref_mae": 2.1859903598614614,
+    "outer_full_mae": 2.9245,
+    "outer_b0_full_mae": 2.8873,
+    "vs_b0_delta_deg": -0.05,
+    "vs_b0_ci95": [
+      -0.1825,
+      0.084
+    ],
+    "vs_hull_delta_deg": 0.3049,
+    "vs_hull_ci95": [
+      0.0841,
+      0.5258
+    ],
+    "gpu": "GPU 1 (GPU-f4174f4f-a1b7-c88b-1eea-e8ec6688ecf3)",
+    "note": "attempt 1 discarded (loss vector bug); attempt 2 final"
+  },
+  "dss_ref": {
+    "status": "NO_GO_CPU_PREFLIGHT",
+    "n_usable": 621,
+    "linear_probe_ref_mae": 12.81007673923681,
+    "b0_ref_mae": 2.5242,
+    "hull_ref_mae": 2.2677,
+    "note": "FD magnitudes + centroid geometry; traversal direction not invariant; rotation acts on phase"
+  },
+  "session_a_observed": {
+    "worktree": "local/worktrees/ref_axis_campaign_v2_parallel",
+    "commits": "none beyond f90f448",
+    "active_candidates": [
+      "DAMR-Ref",
+      "AFR-Ref",
+      "PSF-*"
+    ],
+    "status": "DAMR fold1 pilot completed (25 epochs, best 13); AFR/PSF pilots ran 21:03-21:04; do not touch"
+  }
 }

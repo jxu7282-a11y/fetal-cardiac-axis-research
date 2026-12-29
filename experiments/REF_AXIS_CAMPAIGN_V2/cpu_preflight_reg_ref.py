@@ -51,7 +51,7 @@ class C4GroupConv(nn.Module):
         # x: (B, in_base, G, H, W)
         batch, _, group, height, width = x.shape
         assert group == self.group
-        x_flat = x.reshape(batch, self.in_base * group, height, width)
+        x_flat = x.permute(0, 2, 1, 3, 4).reshape(batch, group * self.in_base, height, width)
         kernels = self.rotated_kernels()
         outputs = []
         for out_g in range(group):

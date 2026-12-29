@@ -356,3 +356,64 @@ ps -eo pid,etime,%cpu,cmd | grep -E "python.*train" | grep -v grep
 2. 同步 `local/ref_axis_campaign_v2/session_registry/registry.json`，等待会话 A 认领/更新候选；
 3. 对 V15 DSS-Ref 做 CPU 可行性（FD 重建 + 线性探针），决定是否认领；
 4. 全部结论只写本报告与 `campaign_state.json`，不新建重复报告。
+
+---
+
+## 10. Campaign v2.2：REG-Ref 工程验证 → GPU Pilot（NO-GO）与 DSS-Ref CPU 预检（NO-GO）
+
+### 10.1 Phase 0 状态与双会话协调
+
+- Git：`HEAD = a804932`（本地 `main` 领先 `origin/main = f90f448` 2 个提交）；会话 A 的 worktree `ref-axis-campaign-v2-parallel` 仍基于 `f90f448`，有 26 个未提交文件（DAMR/AFR/PSF 代码与结果），无新提交；本会话未触碰。
+- 会话 A（只读观察）：DAMR-Ref Fold 1 pilot 已完成（25 epochs, best 13）；pool 对照完成；AFR-Ref 特征与 `psf_deterministic/psf_mixture` Fold 1 pilot 在 21:03–21:04 运行。**A 仍未提交，B 不修改其任何文件。**
+- GPU：本轮开始时 8×H20-3e 全部空闲；B 只使用 **GPU 1（UUID `GPU-f4174f4f-a1b7-c88b-1eea-e8ec6688ecf3`）**；训练结束时 GPU 上已有 A 的 job（`python3` 980 MiB ×2）与其他用户 job，均未受影响，无 OOM，最大并发 1 张 GPU。
+
+### 10.2 Phase 1 REG-Ref 工程验证（发现并修复 3 个实现缺陷）
+
+| 检查项 | 结果 |
+|---|---|
+| C4 群卷积通道排列（基础通道 × 群通道） | 原实现 base-major 展平导致 `in_base>1` 时等变失效（roll 交换误差 6.4）；改为 group-major 后 `roll` 交换 1.1e-6、`rot90→rot(roll1)` 7.2e-7 |
+| InstanceNorm 维度重排 | 原 `reshape(N*G,C,H,W)` 混合 channel 与 group；改为 `permute→reshape→norm→reshape→permute` |
+| 架构等变一致性 | 带残差/双层群卷积会把群位移加倍（T₁→T₂），与 ReLU 组合破坏等变（~1°）；改为**单层 C4 群卷积 + group-sum 池化**，全模型等变误差 5.7e-6 / 3.1e-5 / 1.5e-5°（k=1/2/3） |
+| 0/90/180/270 全组等变 | 通过（`tests/test_reg_ref_model.py`） |
+| 双角度周期 / dev 向量旋转不变 | 通过（1e-7） |
+| 初始化输出 = B0 | 通过（head 末层零权重 → δ=0） |
+| 损失 | 修复：原把“偏差向量”直接与“绝对目标向量”比较；现先合成绝对双角度向量再算 `1−cos(2Δθ)` |
+| 图像/Mask/特征同步 | 复用既有 `align_prediction_mask`；grid 为正方形 ROI 内 S×S 均匀采样（bilinear 特征、nearest mask one-hot），旋转后网格自映射 |
+| 推理输入审计 | 仅 SEL-L 冻结 decoder 特征 + 预测 Mask（+ 由预测 Mask 计算的 B0/ROI），不含 GT / manual / 医生输入 |
+| 五折隔离 | 5 折 train/val 重叠 0，val 并集 621 唯一 |
+| 单元测试 | `test_reg_ref_model.py` 7 PASS；`test_reg_ref_preflight.py` 5 PASS；`test_dhv_probe.py` 8 PASS |
+
+### 10.3 Phase 2 REG-Ref Fold 1 GPU Pilot（外层 Fold 1 / 内层 Fold 2，seed 42）
+
+- 特征缓存：`local/ref_axis_campaign_v2/reg_ref_features_v1`（621/621 有效，16×16 网格 × 457 通道 = 448 SEL-L + 7 mask one-hot + 2 坐标）。
+- 模型：`REGRef`（C4 lift 3×3 → C4 group conv 3×3 → group-sum → InstanceNorm → mean+max 池化 → MLP → 双角度偏差；224,642 参数）。
+- 尝试 1（已废弃并保留）：loss 向量 bug → inner Ref MAE 42–80°，目录 `reg_ref_runs/fold_1_failed_attempt1_loss_bug`。
+- 尝试 2（最终）：`best_epoch=6`，`epochs_run=18`（early stop 6+12），耗时 26.35 s，checkpoint `local/ref_axis_campaign_v2/reg_ref_runs/fold_1/fold_1_best.pt`，SHA256 `05579b9bc7b266a45a7bfa1561d50bf2085330fbf00d7d14c3dffb3f68066d6d`。
+
+| Fold 1 同 UID 对照 | Ref MAE | Ref MedAE | Ref P95 | Ref>10° | Full MAE | Full>10° | 有效 Ref |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| B0 | 2.3707° | — | — | — | 2.8873° | 3 | 124/124 |
+| Hull-centroid | 2.0157° | 1.7224° | 4.8846° | 0 | 2.7743° | 3 | 124/124 |
+| ACRAN v1.1 | 2.1860° | 1.9248° | 4.9332° | 0 | 2.7996° | 3 | 124/124 |
+| **REG-Ref（V14）** | **2.3206°** | 1.7968° | 5.7019° | 0 | 2.9245° | 4 | 124/124（Full 122） |
+
+- 配对 Bootstrap（10,000, seed 42）：REG-Ref vs B0 Δ `−0.050°` CI `[−0.1825, +0.0840]`；vs Hull Δ `+0.305°` CI `[+0.0841, +0.5258]`；vs ACRAN Δ `+0.135°` CI `[−0.1018, +0.3749]`。
+- **判定：Pilot 未通过，NO-GO。** Reference 相对 B0 仅方向性改善且 CI 跨 0；显著差于固定 Hull；Full Angle 略恶化为 2.9245°（>10° 4 例 vs B0 3 例）。按协议不进行超参数搜索挽救，不进入正式五折；结论：C4 等变特征在当前 621 例上未提供超过 hull/ACRAN 的方向信息。
+
+### 10.4 Phase 3 DSS-Ref CPU 预检（V15，CPU-only，621 例）
+
+- 轮廓数据：621/621 可用，ID1 轮廓点数中位 303（最小 74），ID6 中位 1105（最小 698）；无缺失 Mask、无坏轮廓。
+- Fourier Descriptor 检验：起点平移不变（1.9e-8 ✓）、平移不变（9.4e-7 ✓）、尺度经归一化后不变（1.7e-9 ✓）；**遍历方向反序不不变（3.17）** → 需按有向面积规范化；旋转作用于相位而幅度不变（幅度不含绝对朝向）。
+- 学习探针：5-fold 交叉拟合 Ridge（FD 对数幅度 + 质心几何 → 双角度）Ref MAE **12.81°**，远差于 B0 2.5242° 与 Hull 2.2677°。
+- **判定：NO-GO。** 该频谱形态表示在 CPU 探针下没有可用的 Reference 方向信号，不进入 GPU pilot。
+
+### 10.5 Phase 4 DAMR-Ref / 会话 A 协调（只读）
+
+- 会话 A 已建立并运行 `damr_*`、`afr_*`、`psf_*` 系列（DAMR = 多尺度可变形注意力 + 双潜锚点；AFR = B0 对齐解剖坐标帧；PSF = 另一新候选）；Fold 1 log 显示 DAMR 25 epochs / best 13。B 未读取其结果数值作为结论、未修改其代码/配置/进程；A 仍未 commit。
+- 全局 4 GPU 上限未突破：B 仅 1 张（GPU 1），A 当前使用 GPU 0/1/2 的小显存 job，互不干扰。
+
+### 10.6 GPU / Git / 下一步
+
+- GPU 记录：GPU 1 `GPU-f4174f4f-a1b7-c88b-1eea-e8ec6688ecf3`；特征提取（621 例，约 2 分钟）+ pilot（26.35 s）；无 OOM。
+- 结论：本轮两条新候选均 NO-GO（V14 pilot；V15 CPU）。结合既有 ACRAN（探索性正向但差于 hull）、AHEN、HASAR 等，**尚无任何深度 Reference 模块超过固定 Hull-centroid（2.2677°）**。
+- 下一步：等待/核对会话 A 的 DAMR/AFR/PSF 结果（只读），统一汇总后决定是否仍有值得投入五折的候选；若无，则如实记录“当前深度方法未超过几何 hull 基线”，不强行训练。
