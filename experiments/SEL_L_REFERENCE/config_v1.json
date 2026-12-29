@@ -5,13 +5,13 @@
   "seed": 42,
   "candidate_pool": {
     "ACRAN": {
-      "status": "GO_FOR_PILOT",
+      "status": "COMPLETED_EXPLORATORY_FIVEFOLD_POSITIVE",
       "role": "primary_reference_value_learning"
     },
     "L-MARG": {
-      "status": "CONDITIONAL_RESERVE_NOT_ACTIVATED",
+      "status": "NO_GO_CPU_LEARNABILITY",
       "role": "interpretable_anchor_selection",
-      "reason": "CPU geometry preflight shows hull-centroid anchor signal, but fixed geometry is not the primary deep-learning module; do not consume the second GPU slot without a separate learning-feasibility check."
+      "reason": "Fixed hull-centroid Reference MAE 2.2677 deg; best five-fold learned selector 2.2834 deg (RF geometry gate), six-way learned selection 2.4827 deg. Learned selection does not beat fixed hull, so no second GPU slot."
     },
     "AHEN": {
       "status": "NOT_SELECTED",
@@ -121,6 +121,16 @@
       "reference_ci95": [-0.3488, -0.1638],
       "full_delta_deg": -0.1733,
       "full_ci95": [-0.2645, -0.0821]
+    },
+    "learnability_audit": {
+      "decision": "NO_GO",
+      "best_learned_selector": "random_forest_geometry",
+      "hull_reference_mae_deg": 2.2677,
+      "best_learned_reference_mae_deg": 2.2834,
+      "six_way_reference_mae_deg": 2.4827,
+      "hull_full_mae_deg": 2.7659,
+      "best_learned_full_mae_deg": 2.7888,
+      "note": "Five-fold OOF CPU audit; learned gate does not beat fixed hull; no second GPU experiment."
     },
     "note": "CPU geometry diagnostic on frozen SEL-L predicted masks; Full values use the frozen SEL-L Card axis policy (Fold 0 B_card, Folds 1-4 D_card) and are comparable to the formal SEL-L Full baseline. Fixed anchors are diagnostic only, not a new deep-learning module."
   }

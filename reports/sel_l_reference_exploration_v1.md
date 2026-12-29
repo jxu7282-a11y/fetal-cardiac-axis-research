@@ -2,8 +2,8 @@
 
 - **日期：** 2026-12-29
 - **范围：** Retrospective 621 only；未访问 Multicenter 442 或 Prospective 411。
-- **当前状态：** 历史审计、候选筛选、CPU 预检、ACRAN v1 机制失败定位、ACRAN v1.1（B0 锚定点对应投票）修复、GPU 1 五折训练与 OOF 评价完成；匹配全局池化基线五折消融完成；未启动第二个候选。
-- **当前结论：** ACRAN v1.1 pooled OOF Reference MAE `2.4314°` 优于 SEL-L+B0 `2.5242°`（Δ `−0.0928°`，95% CI `[−0.1698, −0.0155]`）；Full Angle `2.8729°` 对 `2.9392°`（Δ `−0.0663°`，CI `[−0.1462, +0.0136]`）；Card 冻结不变。由于 Fold 0 被用于定位并修复 v1 的几何偏置，该五折 OOF 标记为**探索性**，不是预注册正式外部验证。
+- **当前状态：** 历史审计、候选筛选、CPU 预检、ACRAN v1 机制失败定位、ACRAN v1.1（B0 锚定点对应投票）修复、GPU 1 五折训练与 OOF 评价完成；匹配全局池化基线五折消融完成；L-MARG 五折 CPU 可学习性审计完成并判定 NO-GO；未启动第二个 GPU 候选。
+- **当前结论：** ACRAN v1.1 pooled OOF Reference MAE `2.4314°` 优于 SEL-L+B0 `2.5242°`（Δ `−0.0928°`，95% CI `[−0.1698, −0.0155]`）；Full Angle `2.8729°` 对 `2.9392°`（Δ `−0.0663°`，CI `[−0.1462, +0.0136]`）；Card 冻结不变。L-MARG 学习门控未能超过固定 hull-centroid（`2.2834°` vs `2.2677°`），六路学习选择 `2.4827°`，故不启用第二个 GPU 实验。由于 Fold 0 被用于定位并修复 v1 的几何偏置，ACRAN 五折 OOF 标记为**探索性**，不是预注册正式外部验证。
 - **当前阻塞：** 无训练阻塞；Multicenter 442 与 Prospective 411 继续封存，本轮未访问。
 - **本轮定位：** 在已完成的五折 SEL-L 基础上，寻找真正改善 Reference Axis 且保护 Card/Full Angle 的新方法；不重训、不修改、不覆盖 SEL-L。
 
@@ -11,11 +11,11 @@
 
 1. **历史去重已完成。** 已核对 SEL-L 五折结果、Reference 历史审计、M3、REF-P0、REF-CARE、M1/M1.1、JT-C、Ridge、R1–R4、G1 及 ID6 系列失败路线。以下方向不得换名重做：普通 GAP/4×4 空间池化双轴回归、普通 Side Head/Loss、ID6 Boundary/Residual Head、全图困难负样本/原型、普通 Ridge 残差、纯中孕 Encoder 特征迁移、简单质心/肋骨替换、面积门控、M3 直接部署、REF-CARE 原配置。
 2. **本轮只保留一个候选：ACRAN，已完成探索性五折 OOF。** ACRAN 从 SEL-L decoder stage 3–5 特征和预测 ID1/ID6 点集出发，学习解剖点对应关系，再对相对均匀对应的双角度方向偏移投票。v1 的绝对位移投票被 CPU 审计证明存在 `2.400°` B0 几何偏置；v1.1 改为精确 B0 锚定，均匀对应严格退化为 B0，随后五折 OOF 的 Reference 改善 CI 不含 0。
-3. **L-MARG（学习多锚点 Reference 几何）保留为条件储备，不占第二个 GPU 槽位。** CPU 预检显示固定 hull-centroid 在 Reference 与 Full Angle 上都优于 B0，但它本质上是简单几何替换，且学习版与历史 R1/R2/R3、M3 ID1 重选存在机制重叠；在完成独立 CPU 可学习性验证前不启动训练。
+3. **L-MARG（学习多锚点 Reference 几何）判定 NO-GO。** 固定 hull-centroid 的 Reference/Full 为 `2.2677°/2.7659°`，优于 B0 的 `2.5242°/2.9392°`；但五折 CPU 可学习性审计中，最佳学习门控（RF geometry，hull vs B0）为 `2.2834°/2.7888°`，未超过固定 hull；六路学习选择为 `2.4827°/2.9722°`。Oracle 最优锚点在 621 例中分布接近均匀（各锚点 74–141 例），说明“每例最佳锚点”不可由现有输入稳定预测。因此不占第二个 GPU 槽位。
 4. **AHEN 未选入 GPU 实验。** 它与 ACRAN 同属方向证据/投票家族，同时训练两个相似机制不符合“互补实验”要求。
 5. **COMPONENT_MIL 判定 NO-GO。** 自然训练折缺少大背景劫持负例，REF-CARE 合成 hard-hijack 抽样 `0/8`，不允许通过放宽约束或硬造数据强行训练。
 6. **本轮已完成 GPU 1 上的 621 例特征缓存、ACRAN v1.1 五折训练与 OOF、匹配全局基线五折消融。** ACRAN v1 作为已证伪的 pilot 保留记录，不进入最终结果；全局池化基线严重过拟合，不作为候选。
-7. **未启动第二个 GPU 候选。** L-MARG 仍为条件储备；AHEN 与 ACRAN 同族；COMPONENT_MIL 数据不可行。本轮不为了填满 GPU 追加训练。
+7. **未启动第二个 GPU 候选。** L-MARG 已完成 CPU 可学习性审计并判定 NO-GO；AHEN 与 ACRAN 同族；COMPONENT_MIL 数据不可行。本轮不为了填满 GPU 追加训练。
 
 ## 2. Git、工作区与 GPU 状态
 
@@ -124,7 +124,7 @@
 - 有效输出率明显下降；
 - 任一 Fold/UID/checkpoint SHA/坐标对齐检查失败。
 
-### 4.2 L-MARG（CONDITIONAL_RESERVE_NOT_ACTIVATED）
+### 4.2 L-MARG（NO_GO_CPU_LEARNABILITY）
 
 **机制：** 对 ID1/ID6 分别生成 6 类可解释锚点（area centroid、DT centroid、OBB center、convex hull centroid、bbox center、skeleton centroid），再学习特征条件的锚点选择/融合。
 
@@ -143,7 +143,21 @@
 - hull-centroid vs B0 Full Angle：Δ `−0.1733°`，95% CI `[−0.2645, −0.0821]`，改善 347 / 恶化 269。
 - 六锚点 oracle 下界：Reference MAE `1.0984°`；取同一 Reference 最优锚点时的 Full MAE `2.5495°`；独立 Full oracle `2.0804°`。
 
-**未激活原因：** 固定 hull-centroid 是简单几何替换，不是新的深度学习模块；学习版锚点选择与历史 R1/R2/R3 的质心替代、M3 的 ID1 重选存在机制重叠。且 hull-centroid 的 Reference >10° 病例由 5 增至 6，尾部并未全面改善。必须先完成独立 CPU 可学习性验证（嵌套 CV、仅用训练折监督、证明优于固定 hull 与 B0、推理不依赖 GT），才决定是否占用第二个 GPU 槽位。
+**五折 CPU 可学习性审计（仅用训练折，推理不使用 GT）：**
+
+| 选择器 | Reference MAE | Full MAE (N=616) | Reference vs hull Δ（95% CI） | 说明 |
+|---|---:|---:|---:|---|
+| B0 / area centroid | 2.5242° | 2.9392° | +0.2565° | 主比较基线 |
+| 固定 hull-centroid | **2.2677°** | **2.7659°** | 0° | 几何诊断，不是学习模块 |
+| RF geometry gate（hull vs B0） | 2.2834° | 2.7888° | +0.0156° `[−0.0131, +0.0449]` | 542/621 选 hull；未超过 hull |
+| RF geometry+decoder gate | 2.2923° | 2.7980° | +0.0246° `[+0.0005, +0.0499]` | 555/621 选 hull；未超过 hull |
+| Logistic geometry gate | 2.3072° | 2.7954° | +0.0395° `[+0.0008, +0.0794]` | 486/621 选 hull；未超过 hull |
+| RF geometry 六路锚点选择 | 2.4827° | 2.9722° | +0.2150° `[+0.1312, +0.3024]` | 未超过 hull |
+
+- Oracle 最优锚点计数：area `130`、hull `141`、bbox `111`、OBB `90`、skeleton `75`、DT `74`（N=621）；最佳锚点几乎均匀分散，支持“oracle 上限不可由当前输入稳定学习”的判断。
+- 所有学习选择器均未超过固定 hull；最佳学习门控仅略低于 B0，且与 hull 的差值 CI 跨 0。六路学习选择显著劣于固定 hull。
+
+**NO-GO 原因：** 固定 hull-centroid 是简单几何替换，不是新的深度学习模块；学习版锚点选择没有超过固定 hull，且与历史 R1/R2/R3 的质心替代、M3 的 ID1 重选存在机制重叠。hull-centroid 的 Reference >10° 病例由 5 增至 6，尾部并未全面改善。按“不能超过简单基线即停止”的原则，不占用第二个 GPU 槽位。
 
 ### 4.3 AHEN（NOT_SELECTED）
 
@@ -158,7 +172,7 @@
 | 候选 | 科学问题匹配 | 历史机制差异 | 监督可用性 | 数据分布支持 | 推理可部署 | Card/Full 保护 | 计算成本 | 论文贡献 | 决策 |
 |---|---|---|---|---|---|---|---|---|---|
 | ACRAN | 高 | 高（B0 锚定点级对应+偏差投票） | 高（仅 manual_ref_axis） | 高（621 例 64 点/结构） | 高（图像+SEL-L 特征+预测 Mask） | 高（Card 冻结） | 低（~0.88M 参数） | 高 | **EXPLORATORY_FIVEFOLD_POSITIVE** |
-| L-MARG | 中 | 中低（接近锚点替换/M3） | 高 | 高（固定几何信号明确） | 高 | 中高（固定 hull 改善 Full，但 >10° 增加） | 低 | 中（更适合几何后处理） | 条件保留，不启动 |
+| L-MARG | 中 | 中低（接近锚点替换/M3） | 高 | 高（固定几何信号明确） | 高 | 中高（固定 hull 改善 Full，但 >10° 增加） | 低 | 中（更适合几何后处理） | **NO-GO（学习选择未超过固定 hull）** |
 | AHEN | 高 | 中（与 ACRAN 同族） | 高 | 中 | 高 | 中 | 中 | 中 | 未选入，避免重复 |
 | COMPONENT_MIL | 高 | 中 | 高 | 低（无大背景负例） | 中 | 高 | 中 | 高但不可验证 | **NO-GO** |
 
@@ -233,12 +247,13 @@
 ## 7. 已完成的 CPU 验证
 
 1. `compileall`：通过。
-2. CPU 单元测试：3 个测试文件、20 项检查全部通过；覆盖坐标裁剪、点采样确定性、等比归一化、B0 方向、ACRAN/全局基线前向反向、结构缺失掩码、ACRAN 均匀对应严格等于 B0、双角度周期性、指标分母、配对 Bootstrap、checkpoint 目录布局。
+2. CPU 单元测试：4 个测试文件、23 项检查全部通过；覆盖坐标裁剪、点采样确定性、等比归一化、B0 方向、ACRAN/全局基线前向反向、结构缺失掩码、ACRAN 均匀对应严格等于 B0、双角度周期性、L-MARG 锚点轴/误差矩阵与几何特征维度、指标分母、配对 Bootstrap、checkpoint 目录布局。
 3. 5 折各 1 例真实 SEL-L 特征 smoke：5/5 成功；特征维度 448，点集 64，几何维度 6/10，checkpoint SHA 全部匹配。
 4. 5 折 ACRAN 与全局基线 dry-run：全部 Fold 的训练/内层/外层 UID 不重叠，损失有限，梯度可反传。
 5. 621 例 CPU 审计：UID、Fold、Split、预测、GT、Manifest、坐标对齐、checkpoint SHA 全部通过；几何锚点与配对 Bootstrap 结果已写入 `local/sel_l_reference_round_v1/cpu_audit.json`。
 6. 本地 smoke 产物：`local/sel_l_reference_round_v1/features_smoke_v2/`（5 例，仅本地，不提交 Git）。
 7. 机制审计：621 例 uniform point voting Reference MAE `3.2250°`、相对 B0 自身偏移 `2.4004°`，证伪 v1 的“均匀对应近似 B0”前提。
+8. L-MARG CPU 可学习性审计：621 例、五折 OOF、仅用训练折。固定 hull Reference `2.2677°`；最佳学习门控 RF geometry `2.2834°`（vs hull Δ `+0.0156°`，95% CI `[−0.0131, +0.0449]`）；六路学习选择 `2.4827°`。未超过固定 hull，判定 NO-GO；结果 `local/sel_l_reference_round_v1/lmarg_audit.json`。
 
 ## 8. 新增代码与文件
 
@@ -253,7 +268,8 @@
 - `train.py`：嵌套内层验证训练与 checkpoint 选择。
 - `eval.py`：五折 OOF 评价、历史基线对照、逐 Fold 与 pooled 汇总。
 - `audit.py`：621 例完整性、坐标对齐、checkpoint SHA、L-MARG 几何预检。
-- `tests/`：3 个 CPU 测试文件。
+- `lmarg_audit.py`：L-MARG 锚点数据集构建、固定锚点/ oracle 汇总、五折学习门控与六路选择审计。
+- `tests/`：4 个 CPU 测试文件，23 项检查。
 
 ## 9. GPU 实验与五折 OOF 结果
 
@@ -310,7 +326,7 @@
 ### 9.5 当前状态
 
 - **ACRAN v1.1：** 五折 OOF 已完成，Reference 改善 CI 不含 0，Full 方向改善但 CI 跨 0；因 Fold 0 参与 v1→v1.1 修复，标记为探索性。
-- **第二候选：** 未启动；L-MARG 继续条件保留，AHEN 未选入，COMPONENT_MIL 为 NO-GO。
+- **第二候选：** 未启动；L-MARG 已完成 CPU 可学习性审计并判定 NO-GO，AHEN 未选入，COMPONENT_MIL 为 NO-GO。
 - **外部验证：** 未访问 Multicenter 442 或 Prospective 411；本轮不宣称外部队列结论。
 
 ## 10. 复现与下一步命令
@@ -339,17 +355,20 @@ CPU 复检：
 CUDA_VISIBLE_DEVICES='' python experiments/SEL_L_REFERENCE/tests/test_geometry.py
 CUDA_VISIBLE_DEVICES='' python experiments/SEL_L_REFERENCE/tests/test_model.py
 CUDA_VISIBLE_DEVICES='' python experiments/SEL_L_REFERENCE/tests/test_metrics_and_cache.py
+CUDA_VISIBLE_DEVICES='' python experiments/SEL_L_REFERENCE/tests/test_lmarg_audit.py
 CUDA_VISIBLE_DEVICES='' python -m experiments.SEL_L_REFERENCE.audit \
   --out local/sel_l_reference_round_v1/cpu_audit.json
+CUDA_VISIBLE_DEVICES='' PYTHONPATH=. python experiments/SEL_L_REFERENCE/lmarg_audit.py \
+  --out local/sel_l_reference_round_v1/lmarg_audit.json
 sha256sum local/sel_l_reference_round_v1/runs_v1_1/acran/fold_*/fold_*_best.pt
 ```
 
-下一步：论文阶段若继续，应冻结 ACRAN v1.1 并在获得授权后对独立外部队列做一次性验证；不得用 Fold 0 继续调参，不得重训或覆盖 SEL-L。L-MARG 在完成独立 CPU 可学习性验证前不激活。
+下一步：论文阶段若继续，应冻结 ACRAN v1.1 并在获得授权后对独立外部队列做一次性验证；不得用 Fold 0 继续调参，不得重训或覆盖 SEL-L。L-MARG 已判定 NO-GO，不再激活；本轮不追加第二个 GPU 实验。
 
 ## 11. 保护与交付说明
 
-- 本轮仅在 GPU 1 启动并完成冻结 SEL-L 特征提取、ACRAN v1.1 五折训练与 OOF、匹配全局基线五折消融；未触碰 GPU 0/5/6/7 或终止任何既有进程。
+- 本轮仅在 GPU 1 启动并完成冻结 SEL-L 特征提取、ACRAN v1.1 五折训练与 OOF、匹配全局基线五折消融；未触碰 GPU 0/5/6/7 或终止任何既有进程。后续 L-MARG 审计为 CPU-only，未再占用 GPU。
 - 未修改任何 SEL-L checkpoint、预测、GT、Fold、Manifest 或原始数据；未读取 Multicenter 442 或 Prospective 411。
 - 未提交任何大型 checkpoint、原始图像、病例级 UID、特征缓存或中间 Mask；本地产物均在 `local/sel_l_reference_round_v1/` 与既有 `local/`，受 `.gitignore` 保护。
 - 仅在 `reports/experiment_archive_index_v1.md` 与 `docs/project/03_EXPERIMENT_LOG.md` 追加/更新本轮指针；未改动其他任务已有的暂存内容，也未解决或覆盖 `docs/project/README_项目文档索引.md` 的既有冲突。
-- 本轮提交 `experiments/SEL_L_REFERENCE/`（含 ACRAN v1.1 修复与 20 项测试）、`reports/sel_l_reference_exploration_v1.md` 以及上述两个共享文件中的本轮条目；**不执行 git push**，由用户手动推送。
+- 本轮提交 `experiments/SEL_L_REFERENCE/`（含 ACRAN v1.1 修复、L-MARG CPU 审计与 23 项测试）、`reports/sel_l_reference_exploration_v1.md` 以及上述两个共享文件中的本轮条目；**不执行 git push**，由用户手动推送。
