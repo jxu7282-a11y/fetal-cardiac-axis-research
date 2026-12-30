@@ -1,14 +1,16 @@
-# REF-AXIS Campaign v2 — 主报告（恢复审计 + 候选池 + 首个 CPU 预检）
+# REF-AXIS Campaign v2 — 主报告（统一 Hull 复核、候选排重与 HAIL 预注册）
 
 | 项目 | 内容 |
 |---|---|
-| 日期 | 2026-12-29 |
-| 性质 | 中断恢复审计（Git / GPU / 进程 / ACRAN 只读审计）+ Campaign v2 候选池重建 + 首个 CPU 预检 |
-| 数据范围 | 仅 Retrospective 621 例及其冻结五折；Multicenter 442 与 Prospective 411 仍封存，未访问 |
-| GPU 使用 | 本轮**未占用任何 GPU**（8 张 H20-3e 均空闲） |
-| 训练 | 本轮**未启动任何训练**，未修改 checkpoint / GT / Fold / Manifest / 历史预测 |
+| 日期 | 2026-12-29 创建；2026-12-30 更新至 v2.3 |
+| 性质 | Campaign v2 恢复审计 + 候选池与 CPU 预检 + 统一 Hull 复核 + DAMR/AFR/PSF 排重 + HAIL 单折 Pilot 预注册 |
+| 数据范围 | Retrospective 621 例及其冻结五折；External 853 只复用已完成 Hull 评价；HAIL Pilot 仅 Retrospective，外部队列不参与新训练、选模或调参 |
+| GPU 使用 | 2026-12-30 v2.3 **未占用任何 GPU**；其他会话的 SideHead Spatial / MultiScale 训练未触碰、未中断 |
+| 训练 | v2.3 **未启动任何训练**，未修改 checkpoint / GT / Fold / Manifest / 历史预测 |
 | 主报告 | 本文件（`reports/ref_axis_campaign_v2.md`） |
 | 代码目录 | `experiments/REF_AXIS_CAMPAIGN_V2/` |
+
+> §0–§10 保留各轮在当时冻结边界下的原始状态；§11 是 2026-12-30 恢复后的最新统一状态。
 
 ---
 
@@ -417,3 +419,182 @@ ps -eo pid,etime,%cpu,cmd | grep -E "python.*train" | grep -v grep
 - GPU 记录：GPU 1 `GPU-f4174f4f-a1b7-c88b-1eea-e8ec6688ecf3`；特征提取（621 例，约 2 分钟）+ pilot（26.35 s）；无 OOM。
 - 结论：本轮两条新候选均 NO-GO（V14 pilot；V15 CPU）。结合既有 ACRAN（探索性正向但差于 hull）、AHEN、HASAR 等，**尚无任何深度 Reference 模块超过固定 Hull-centroid（2.2677°）**。
 - 下一步：等待/核对会话 A 的 DAMR/AFR/PSF 结果（只读），统一汇总后决定是否仍有值得投入五折的候选；若无，则如实记录“当前深度方法未超过几何 hull 基线”，不强行训练。
+
+---
+
+## 11. Campaign v2.3：统一 Hull 复核、DAMR/AFR/PSF 排重与 HAIL 预注册（2026-12-30）
+
+### 11.1 恢复审计与阶段状态
+
+本节从仓库实际落盘证据恢复，不依据旧对话末条消息推测进度，也不重复训练或推理。
+
+| 阶段 | 状态 | 落盘证据 | 本轮动作 |
+|---|---|---|---|
+| 历史 SEL-L + Hull 外部评价 | **COMPLETE** | `reports/sel_l_hull_reference_external_evaluation_v1.md`、`local/sel_l_hull_reference_external_evaluation_v1/summary.json` | 只读复用 |
+| 跨模型历史预测 Hull 复核（CAHE-Ref） | **COMPLETE（NO-GO）** | 分支 `ref-axis-campaign-v2-recovery` commit `594f1b1`；该分支的 `reports/ref_axis_campaign_v2_cahe_ref_preflight_v1.md`（工作树 `local/worktrees/ref_axis_campaign_v2_recovery/`） | 只读复用并汇总到主报告 |
+| DAMR/AFR/PSF 实际产物核查 | **COMPLETE（均 NO-GO）** | `local/worktrees/ref_axis_campaign_v2_parallel/local/ref_axis_campaign_v2_parallel/` 下训练摘要、五折 OOF 与评价表 | 只读复用并完成排重登记 |
+| HAIL 单折 Pilot 预注册设计 | **COMPLETE（DESIGN ONLY）** | 本节 §11.4；`campaign_state.json::hail_design` | 冻结设计，训练为 **NOT_STARTED** |
+| 新 GPU 训练 / 外部新访问 | **NOT_STARTED** | 无新进程、无新预测、无外部队列访问 | 本轮不启动 |
+
+**Git 安全状态：** 本轮恢复审计基线为 `HEAD = origin/main = 09a46c8ee1ba4742cfbd175e8480215ad4f3e732`，本地 `main` 与审计时的远端一致；本轮未执行 `git push`。工作区原有的 `UU`（`docs/project/README_项目文档索引.md`）及前序任务 staged/untracked 文件均与本轮无关，保持原样。SideHead Spatial（PID `3518810`）与 SideHead MultiScale（PID `3518811`）经 `ps` 核实仍在运行，本轮未发送信号、未占用 GPU。
+
+### 11.2 Phase 1：历史预测与 Hull 统一评价
+
+**Hull 定义冻结：** 对预测 Mask 的 ID1、ID6 分别取最大 8 连通域，提取 `cv2.convexHull`，以 `cv2.moments` 的凸包面积质心作为锚点，Reference 轴为 ID6 凸包质心到 ID1 凸包质心的无向直线。该定义与 `experiments/SEL_L_REFERENCE/geometry.py::anchor_candidates(...)[\"hull_centroid\"]` 一致。
+
+#### 11.2.1 Retrospective 621：同协议历史 OOF 模型
+
+下表全部来自已完成 CAHE-Ref 复核；Full Angle 使用同一冻结 SEL-L Card 轴，因此可在同一协议组内比较。`checkpoint_best + no-TTA` 主组与 `validation/TTA` 组**不得跨组排名**。
+
+**主组（checkpoint_best + no-TTA，8 模型）**
+
+| 模型 / 集成 | Ref Hull MAE | Ref N_valid | Ref >10° / >20° | Full MAE | Full N_valid |
+|---|---:|---:|---:|---:|---:|
+| E0-R | 2.2822° | 621 | 4 / 2 | 2.8075° | 616 |
+| **SEL-L** | **2.2677°** | **621** | 6 / 1 | **2.7659°** | **616** |
+| M1 | 2.2372° | 620 | 4 / 2 | 2.8451° | 615 |
+| M1.1 | 2.3696° | 621 | 4 / 2 | 2.7224° | 616 |
+| CG Binary | 2.2919° | 621 | 4 / 2 | 2.7411° | 616 |
+| CG SDF | 2.3458° | 621 | 5 / 2 | 2.7674° | 616 |
+| CG AWCL | 2.3939° | 621 | 6 / 3 | 2.7840° | 616 |
+| CG Proto | 2.3853° | 621 | 5 / 3 | 2.8058° | 616 |
+| 8 模型轴向均值集成 | 2.3198° | 621 | 5 / 2 | 2.7130° | 616 |
+| 8 模型轴向中位数 | 2.3157° | 621 | 4 / 2 | 2.7049° | 616 |
+| 8 模型 Mask 多数投票 | 2.3055° | 621 | 4 / 2 | 2.7227° | 616 |
+
+**validation/TTA 组（仅组内参照，不与上表直接排名）**
+
+| 模型 / 集成 | Ref Hull MAE | Ref N_valid | Full MAE | Full N_valid |
+|---|---:|---:|---:|---:|
+| E2 | 2.2179° | 621 | 2.7173° | 616 |
+| E3 | **2.1417°** | 620 | 2.7108° | 615 |
+| E3-Merged | 2.1966° | 621 | 2.7423° | 616 |
+| HET-Merged | 2.2112° | 620 | 2.6708° | 615 |
+| HET-PSM | 2.1686° | 620 | 2.6743° | 615 |
+| R1-B | 2.2619° | 620 | 2.7192° | 615 |
+| R1-C | 2.3302° | 621 | 2.6888° | 616 |
+| 7 模型轴向中位数 | 2.1536° | 620 | 2.6753° | 615 |
+
+**统一结论：**
+
+1. 在主组内，M1 的 Reference 点估计最低（2.2372°，n=620），但其 Full Angle 为 2.8451°，弱于 SEL-L 的 2.7659°；任何单轴局部最优都不能替代 Full Angle 主终点。
+2. 跨模型 Hull 集成没有超过组内最强单模型。主组集成相对 SEL-L Hull 的 Ref Δ 为 `+0.0520° [−0.0965, +0.3054]`；validation/TTA 组集成相对 E3 Hull 的 Ref Δ 为 `+0.0192° [−0.0386, +0.1075]`；均 NO-GO。
+3. 最初 12 模型混合出现表面改善（Ref 2.1816°，CI 不含 0），协议审计证实其来自混合 `best/no-TTA` 与 `validation/TTA`，已作废，不得用作方法结论。
+4. 在固定同协议对照下，**固定 Hull-centroid 仍是当前最强、最简单的 Reference 初始几何基准**；没有专用学习式 Reference 模块稳定超过它。分割模型差异可使个别模型（如 M1）的 Hull 点估计略低，但未同时改善 Full Angle，也不能替代固定几何基准。
+
+#### 11.2.2 External 853：已完成 SEL-L / E0-R Hull 评价复用
+
+| 模型 | Retrospective Ref Hull | Multicenter Ref B0 → Hull | Prospective Ref B0 → Hull | External Ref B0 → Hull | External Full（Skeleton-mid + Hull） |
+|---|---:|---:|---:|---:|---:|
+| E0-R | 2.2822° | 2.8100° → 2.6470° | 2.5452° → 2.2964° | 2.6824° → 2.4781° | 3.1102°（n=853） |
+| SEL-L | 2.2677° | 3.0541° → 2.8479° | 2.5514° → 2.2967° | 2.8119° → 2.5823° | **3.0469°（n=853）** |
+
+- 两个队列方向一致：Hull 对 Reference 均为改善；External 853 上 SEL-L Ref Δ 为 `−0.230° [−0.314, −0.144]`，E0-R 为 `−0.204° [−0.285, −0.121]`。
+- 在冻结 Card 后处理为 Skeleton-mid 时，外部最优组合为 `SEL-L + Hull + Skeleton-mid`（Full 3.0469°，853/853 有效）；Hull 本身无失效病例。
+- Hull 增益来自几何基准本身，不来自 SEL-L：SEL-L 相对 E0-R 在 Hull 下 Reference 仍为 `+0.104°`（CI 跨 0），Full 无显著差异。
+
+#### 11.2.3 统一评价裁定
+
+- **COMPLETE：** 现有历史预测的 Retrospective 协议分层 Hull 复核、External 853 SEL-L/E0-R Hull 复核与医生对照均已完成，可复用。
+- **当前选择：** `SEL-L` 作为早孕特征基础，Card 分支保持冻结，`Hull-centroid` 作为 Reference 初始几何基准；后续参考轴研究只学习“对 Hull 的有界修正”，不重新选择 Card，不重新训练中孕模型。
+- **禁止重复：** 不再追加重命名式 Hull 集成、普通概率凸包或未定义新信息源的学习头。若启动 HAIL，其唯一新增信息源必须是原始 B-mode 图像的局部解剖证据。
+
+### 11.3 Phase 2：DAMR / AFR / PSF 实际核查与排重
+
+以下结果直接读取会话 A 工作区已落盘代码、训练日志、五折/单折 summary 与 paired bootstrap，不重建 campaign，不重复训练，不改动其未提交文件。
+
+| 方法 | 机制与状态 | 实际结果（Retrospective 621；DAMR 为 Fold 1） | 裁定与排重规则 |
+|---|---|---|---|
+| **DAMR-Ref** | SEL-L decoder 多尺度特征上的可变形注意力 + 双潜锚点；仅完成 Fold 1 pilot（25 epoch，best 13），无五折 | Ref **2.4782°** vs B0 2.3707°，Hull 2.0157°；匹配 pooled 对照 2.2910°；Full **3.0359°** vs B0 2.8873°、pooled 2.8726° | **NO-GO_STOP_PILOT**。学习式可变形采样/潜锚点回归已证伪；不扩五折，不与 REG-Ref / MSDA-Ref 换名重做 |
+| **AFR-Ref** | 将多尺度 decoder 特征投影到 B0 对齐坐标帧；`aligned` 与 `image_frame` 两臂均完成五折 OOF（Ref 621/621，Full 616/621） | aligned Ref **2.5571°**，Δ vs B0 `+0.0329° [−0.0419, +0.1106]`；image Ref **2.5151°**，Δ `−0.0091° [−0.0741, +0.0545]`；Full 2.9490° / 2.9498° vs B0 2.9392° | **NO-GO**。CI 均跨 0 且远差于 Hull 2.2677°；B0 对齐 decoder 特征帧与 REG-Ref 机制重叠，不再扩展 |
+| **PSF-Ref** | ID1/ID6 decoder 点集 DeepSets + 双角度 von Mises 混合；`deterministic_equal` 与 `mixture` 均完成五折 OOF（Ref 621/621，Full 616/621） | deterministic Ref **2.5038°**，Δ `−0.0204° [−0.0663, +0.0263]`；mixture Ref **2.5021°**，Δ `−0.0221° [−0.0577, +0.0130]`；Full 2.9435° / 2.9233° vs 2.9392°；mixture 平均门控 ID6 权重 **0.9941**、621/621 argmax 为 ID6，Full >10° 18→19 | **NO-GO_COLLAPSED_MIXTURE**。CI 跨 0、未超过 Hull，且概率混合退化为 ID6 专家；不再重做 MDN/EVD/DeepSets 同族 |
+
+**旁证：** 会话 A 的 SCP-Ref 也完成五折 OOF（Ref 2.4738°，Δ vs B0 `−0.0504° [−0.1124, +0.0123]`；Full 2.8962°），CI 仍跨 0 且明显差于 Hull，不构成遗漏候选。
+
+**排重结论：COMPLETE。** DAMR、AFR、PSF 均无任何候选超过固定 Hull（2.2677°），且均未显著超过 B0；相关代码与结果继续留在 `local/worktrees/ref_axis_campaign_v2_parallel/`，本任务只登记，不代为提交或覆盖。
+
+### 11.4 Phase 3：HAIL 单折 Pilot 预注册设计
+
+**状态：** `DESIGN_COMPLETE / PREREGISTERED_NOT_LAUNCHED`。本节仅冻结设计；本轮不实现 GPU 训练、不启动训练、不访问外部队列。
+
+#### 11.4.1 研究假设与唯一新增信息源
+
+**HAIL（Hull-Anchored Image-evidence Learning）** 检验以下可证伪假设：在冻结 SEL-L 分割与固定 Hull Reference 基准之上，原始 B-mode 图像在 ID1（胸椎）和 ID6 胸腔后壁附近的局部解剖证据，仍包含可学习的轴向修正信号；一个低容量、硬有界的证据聚合器可降低 Reference Axis MAE，同时不恶化 Full Angle。
+
+**零假设：** 原始图像局部证据不提供超过 Hull 的稳定方向信息；HAIL 与 Hull 或图像盲对照无差异。该零假设与此前原始图像固定方向探针（强度/梯度/边缘/结构张量均远差于 B0）的阴性证据一致，因此本 Pilot 是高风险的机制检验，不是默认有效方法。
+
+#### 11.4.2 数据与泄漏边界
+
+| 项目 | 冻结设定 |
+|---|---|
+| 外层验证 | **Fold 1**，124 例；在 pilot 结束前不用于选 epoch、调超参数或改结构 |
+| 内层选模 | **Fold 2**，124 例；仅按 Reference MAE 选最佳 epoch |
+| 训练集 | **Fold 0 + Fold 3 + Fold 4**，373 例 |
+| 推理输入 | 原始 B-mode `img` + 冻结 SEL-L Fold 1 预测硬 Mask 的 ID1/ID6 最大连通域 + 由其计算的 Hull 几何 |
+| 禁止输入 | `label_gold`、TAR/人工线、医生标注、外部数据、中孕图像；仅在训练损失中使用 `manual_ref_axis` |
+| Card 分支 | 完全冻结为既有 SEL-L 正式五折 Card 输出策略（`sel_l_card_axis_from_row`，Fold 0 `B_card` / Folds 1–4 `D_card`）；不重训、不重选 Card |
+| Fold 1 冻结对照 | Hull Ref **2.0157°（n=124）**，冻结 Card + Hull Full **2.7743°（n=122）**；B0 Ref 2.3707°，Full 2.8873° |
+
+**基座泄漏边界：** 复用标准五折 SEL-L OOF Mask，不重训 SEL-L；每个病例的 Mask 来自未训练该病例的 SEL-L，但基座各折在训练时使用过其余折（含外层 Fold 1）。这是 frozen-OOF stacking 的已知限制；外层 Fold 1 的 HAIL 标签、Full Angle、病例级结果均不得进入训练、增强、贪心选择或超参数决定。若 Pilot 为 GO，扩展到五折前必须先审计或解决该基座依赖。
+
+#### 11.4.3 局部图像解剖证据与受限修正模型
+
+1. 从冻结 SEL-L 预测 Mask 计算 `C1`、`C6`（最大 8 连通域）、凸包面积质心 `c1/c6`、等效半径 `R1 = sqrt(A1/pi)` / `R6 = sqrt(A6/pi)` 与初始 Hull 轴 `theta_H = axis(c6 -> c1) mod 180`；定义 `u_H = (c1 - c6) / ||c1 - c6||`，`v_H` 为 `u_H` 逆时针法向。
+2. 原始 B-mode 按 `cv2.IMREAD_UNCHANGED` 读取；若有通道维则 `COLOR_BGR2GRAY`。先在未增广整图上固定 p1/p99，按 `clip((I - p1) / (p99 - p1), 0, 1)` 归一化（`p99 - p1 < 1e-6` 时全零），之后所有训练/推理窗共享该归一化。固定 7 个以锚点 `a_k` 为中心的方形证据窗，`h_k` 为半宽：
+   - 胸椎中心 `c1` 2 窗：`h_k = 1x / 2x R1`；
+   - 胸腔后壁交点 `p0`（`c6 -> c1` 射线首次穿出 ID6 凸包处）2 窗：`h_k = 0.30x / 0.60x R6`；
+   - Hull 连线中点 `(c1 + c6)/2` 1 窗：`h_k = 0.40x R6`；
+   - 以 `c6` 为极心，在 ID6 凸包边界上取极角 `angle(p0) +/- 30 deg` 的最近边界点 `p-/p+` 2 窗：`h_k = 0.45x R6`。
+   窗内容双线性重采样到 `32 x 32`；越出图像支撑用 replicate padding；仅当锚点有限且在图像内时该 token 有效。
+3. 每个证据窗由同一轻量 CNN 编码：`Conv3x3(1->16)-GN(4)-GELU-MaxPool2 -> Conv3x3(16->32)-GN(8)-GELU-MaxPool2 -> Conv3x3(32->64)-GN(8)-GELU-GAP`，输出 64 维。不读取 SEL-L decoder 特征，不旋转整幅图像。
+4. 每窗拼接 9 维固定几何 token：4 类部位 one-hot（胸椎中心/后壁/中点/±30°上下文）、相对半宽 `h_k / max(R6, 1e-6)`、锚点相对 `c6` 的沿/垂直 Hull 归一化偏移 `((a_k-c6)·u_H/R6, (a_k-c6)·v_H/R6)`、双角度 `cos(2 theta_H)/sin(2 theta_H)`。
+5. 每个证据 token（73 维）经共享 `Linear(73->64)-GELU-Dropout(0.1)-Linear(64->2)` 输出 `s_raw_k` 与可靠性 logit `g_k`；`s_k = tanh(s_raw_k) in (-1, 1)`。仅在有效 token 上计算 `w_k = softmax(g_k)`，融合残差 `t = sum_k w_k s_k in (-1, 1)`。全部卷积/GN bias 为零，最终 head 层零初始化，因此第 0 epoch 严格满足 `delta_HAIL = 0`、HAIL = Hull。
+6. 最终修正严格有界：`delta_HAIL = 8 deg * t`，`theta_REF = (theta_H + delta_HAIL) mod 180`。`8 deg` 为固定 trust region，严格小于项目 10° 严重误差阈值；按 CAHE-Ref Fold 0/3/4 冻结 SEL-L Hull 残差（n=373）核对，`p98 = 7.22 deg`，`367/373 = 98.39%` 在 8° 内；不按外层结果调界。
+7. 若 Hull/几何锚点无效或有效证据 token 少于 3 个，显式令 `delta_HAIL = 0`、回退 Hull 并记录 `hail_fallback`，不静默补造证据。共享 CNN+head 共 28,386 个可训练参数。
+
+#### 11.4.4 训练、损失与对照
+
+| 项目 | 预注册值 |
+|---|---|
+| 目标 | `delta* = wrap_axial(manual_ref_axis - theta_H)`；`t* = clip(delta* / 8 deg, -1, 1)` |
+| 主损失 | `SmoothL1(t_pred, t*, beta=0.25) + 0.01 * mean(t_pred^2)`；第二项为 Hull 锚定正则 |
+| 优化器 | AdamW，lr `3e-4`，weight decay `1e-2`，cosine 退火至 `1e-5`，grad clip `1.0` |
+| 训练预算 | batch 16，最多 50 epoch，inner Fold 2 Reference MAE patience 10，seed 42 |
+| 增强 | 仅训练集轻度整图强度扰动：gain `[0.9, 1.1]`、offset `[-0.03, +0.03]`；不做翻转、旋转或几何变形 |
+| 选模 | 仅 inner Fold 2 Reference MAE；不得用 Full Angle、outer Fold 1 或外部队列选模 |
+| 必需对照 | **HAIL-G（图像盲）**：结构和几何 token 完全相同，仅把图像窗置零；同训练折、同预算、同 seed，用于隔离原始图像证据的增量 |
+
+#### 11.4.5 评价、统计与 GO / NO-GO
+
+**主终点：** outer Fold 1 的共同有效 UID 上，`Delta Ref = HAIL - Hull`（配对 Bootstrap 10,000 次，seed 42，95% CI）。
+**安全性/临床终点：** 冻结 Card 下的 Full Angle MAE 差值 `HAIL - Hull`、Ref/Full P95、>10°/>20° 计数、有效 N、回退数，以及 7 个证据窗的权重/修正诊断。
+
+**GO 必须同时满足：**
+
+1. 完整性通过：Fold/UID/图像-预测对应与 checkpoint/hash 审计通过；Ref 有效 `124/124`，Full 共同有效 `122/122`。
+2. 主终点改善：`Delta Ref <= -0.05 deg`，且配对 95% CI 上界 `< 0 deg`。
+3. 临床终点不恶化：`Delta Full` 的 95% CI 上界 `< +0.05 deg`，且 >10°/>20° 计数相对 Hull 不增加。
+4. 图像证据归因：`Delta Ref(HAIL - HAIL-G) <= -0.05 deg`，且 95% CI 上界 `< +0.05 deg`。
+
+任一条件不满足即 **NO-GO**。禁止在同一 Fold 1 上做超参数搜索、换 seed、换结构与二次补救；不得依据 Fold 1 的病例级表现修改任何预注册参数；只有 GO 且用户明确批准后，才讨论是否扩展到其余四折。
+
+#### 11.4.6 与历史方法的机制排重
+
+- 不是 **ACRAN / DAMR / AFR / REG / PSF / SCP**：不使用 SEL-L decoder 特征、点对应投票、可变形采样、B0 对齐帧、等变群卷积、点集 DeepSets 或概率混合。
+- 不是 **AHEN / DHV / HASAR**：不做固定方向场/Hough 投票，也不只对 Mask/decoder 点集做 attention；唯一新增输入是原始 B-mode 像素局部证据。
+- 不是简单混合：不学习权重去混合 Hull 与另一完整轴估计器；只在 Hull 周围学习一个硬有界、可逐窗审计的残差。
+- 保持用户约束：SEL-L 为早孕特征基础；Card 分支冻结；Hull 为初始 Reference；本轮不重训中孕模型，不启动 HAIL GPU 训练。
+
+### 11.5 本轮最终状态
+
+| 交付项 | 状态 |
+|---|---|
+| 历史预测 + Hull 统一评价 | **COMPLETE**（复用既有 retrospective OOF、external 853 与 CAHE-Ref） |
+| DAMR / AFR / PSF 排重 | **COMPLETE**（三者均 NO-GO） |
+| HAIL 单折 Pilot 预注册 | **COMPLETE（design only）** |
+| HAIL GPU 训练 | **NOT_STARTED**（本轮明确禁止） |
+| 新 GPU 任务 / 外部调参 | **NONE** |
+
+**交付验证（CPU-only）：** 使用各测试文件自带 `__main__` 入口（环境无 `pytest`）并通过：Campaign v2 既有 preflight/model 测试 20/20、CAHE-Ref 测试 7/7、会话 A 的 AFR/DAMR/PSF/SCP 测试 28/28；`campaign_state.json` 可解析且关键数值与冻结 summary 核对一致，`git diff --check` 通过。测试期间设置 `CUDA_VISIBLE_DEVICES=''`，未启动 GPU 或训练任务。
+
+本轮仅更新本主报告与 `experiments/REF_AXIS_CAMPAIGN_V2/campaign_state.json`；未改任何原数据、GT、Fold、Manifest、checkpoint、历史预测或其他任务文件，未执行 `git push`。

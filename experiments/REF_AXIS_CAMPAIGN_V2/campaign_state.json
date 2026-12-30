@@ -1,10 +1,14 @@
 {
   "campaign": "REF_AXIS_CAMPAIGN_V2",
-  "updated": "2026-12-29",
+  "updated": "2026-12-30",
   "git": {
-    "head": "87ad7786848e5a8f2571f40f5cebce9ded808d51",
-    "origin_main": "87ad7786848e5a8f2571f40f5cebce9ded808d51",
-    "branch": "main"
+    "audit_head": "09a46c8ee1ba4742cfbd175e8480215ad4f3e732",
+    "origin_main": "09a46c8ee1ba4742cfbd175e8480215ad4f3e732",
+    "branch": "main",
+    "main_ahead_by_at_audit": 0,
+    "pre_existing_worktree_state": "UU docs/project/README_项目文档索引.md plus staged/untracked files from earlier tasks; untouched",
+    "task_changes_isolated": true,
+    "push_executed": false
   },
   "acran_audit": {
     "classification": "COMPLETE",
@@ -35,29 +39,34 @@
     "max_epochs": 80
   },
   "gpu": {
-    "idle": true,
+    "this_task_gpu_used": false,
     "gpus": 8,
-    "model": "NVIDIA H20-3e"
+    "model": "NVIDIA H20-3e",
+    "sidehead_jobs_untouched": {
+      "spatial_pid": 3518810,
+      "multiscale_pid": 3518811,
+      "status_at_audit": "confirmed_running"
+    }
   },
   "candidate_pool_v2": {
-    "V1_SCP_Ref": "candidate",
+    "V1_SCP_Ref": "no_go_5fold_uncommitted",
     "V2_MA_Ref": "deferred_missing_gt",
-    "V3_OBB_DS": "candidate",
-    "V4_MSDA_Ref": "candidate",
-    "V5_STR_Ref": "candidate",
+    "V3_OBB_DS": "not_advanced_overlaps_afr_damr",
+    "V4_MSDA_Ref": "no_go_fold1_pilot_damr",
+    "V5_STR_Ref": "not_advanced_frozen_feature_preflight_no_signal",
     "V6_RRG_Ref": "excluded_duplicate",
     "V7_DHV_Ref": "no_go_fixed_probe_cpu_falsified",
-    "V8_HARM_Ref": "candidate",
-    "V9_ORF_Ref": "candidate",
+    "V8_HARM_Ref": "not_advanced_overlaps_failed_reg_family",
+    "V9_ORF_Ref": "not_advanced_overlaps_failed_reg_family",
     "V10_AHD_Ref": "excluded_duplicate",
     "V11_UAF_Ref": "no_go_simple_gate_cpu_preflight",
-    "V12_EVD_Ref": "candidate",
-    "V13_MDN_Ref": "candidate_low_priority",
+    "V12_EVD_Ref": "not_advanced_uncertainty_family_no_signal",
+    "V13_MDN_Ref": "no_go_psf_mixture_collapsed_to_id6",
     "V14_REG_Ref": "no_go_gpu_pilot_fold1",
     "V15_DSS_Ref": "no_go_cpu_preflight",
-    "V16_CGE_Ref": "searching_unclaimed",
-    "V17_SCM_Ref": "searching_unclaimed_overlap_check_required",
-    "V18_OAL_Ref": "searching_unclaimed"
+    "V16_CGE_Ref": "not_advanced_overlaps_reg_and_contour_models",
+    "V17_SCM_Ref": "not_advanced_duplicate_card_film_risk",
+    "V18_OAL_Ref": "not_advanced_overlaps_orientation_histogram_family"
   },
   "cpu_preflight": {
     "uaf_ref": {
@@ -85,7 +94,7 @@
       "e1_better_than_hull_n": 170,
       "oracle_min_hull_e1_mae_deg": 1.8004756561851534,
       "verdict": "NO_GO_PREDECLARED_STOP",
-      "next": "no network, no GPU; proceed to EVD-Ref uncertainty discriminability preflight"
+      "next": "closed; no network or GPU"
     },
     "reg_ref": {
       "status": "DONE",
@@ -100,23 +109,24 @@
     }
   },
   "next_steps": [
-    "Read-only review of session A DAMR/AFR/PSF results when committed",
-    "If no candidate beats hull 2.2677, record negative finding and stop (no forced five-fold)",
-    "No GPU work pending for REG-Ref/DSS-Ref"
+    "Unified Hull re-evaluation complete from existing artifacts; fixed Hull remains the Reference baseline",
+    "DAMR/AFR/PSF dedup complete and all are NO-GO; do not repeat renamed variants",
+    "HAIL single-fold pilot design is preregistered only; do not start GPU training without explicit user approval",
+    "External cohorts remain sealed for HAIL design and any future model selection"
   ],
   "gpu_budget_max": 4,
   "external_cohorts_sealed": true,
   "campaign_id": "REF-AXIS-CAMPAIGN-V2",
-  "schema_version": "v2.2",
+  "schema_version": "v2.3",
   "sessions": {
     "A": {
       "name": "REF-AXIS Campaign v2 (parallel conversation)",
       "branch": "ref-axis-campaign-v2-parallel",
       "worktree": "local/worktrees/ref_axis_campaign_v2_parallel",
-      "status": "worktree prepared 2026-12-29 16:40-16:49; no experiment files or commits yet"
+      "status": "DAMR/AFR/PSF/SCP artifacts present and uncommitted; audited read-only; no active process"
     },
     "B": {
-      "name": "REF-AXIS Campaign v2.1 (this conversation)",
+      "name": "REF-AXIS Campaign v2.3 (this conversation)",
       "branch": "main",
       "worktree": "/data5/xjx/zaoyun/data/project1"
     }
@@ -166,8 +176,213 @@
     "active_candidates": [
       "DAMR-Ref",
       "AFR-Ref",
-      "PSF-*"
+      "PSF-*",
+      "SCP-Ref"
     ],
-    "status": "DAMR fold1 pilot completed (25 epochs, best 13); AFR/PSF pilots ran 21:03-21:04; do not touch"
+    "status": "DAMR fold1 pilot and AFR/PSF/SCP fivefold OOF complete; no active process; files remain uncommitted and untouched"
+  },
+  "unified_hull_reevaluation": {
+    "status": "COMPLETE",
+    "source_reports": [
+      "reports/sel_l_hull_reference_external_evaluation_v1.md",
+      "ref-axis-campaign-v2-recovery@594f1b1:reports/ref_axis_campaign_v2_cahe_ref_preflight_v1.md"
+    ],
+    "fixed_hull_definition": "ID6/ID1 largest 8-connected component -> cv2.convexHull -> area centroid via cv2.moments -> undirected axis",
+    "retrospective_primary_best_no_tta": {
+      "models": 8,
+      "best_reference_point_estimate": {
+        "model": "M1",
+        "mae_deg": 2.237170163347231,
+        "valid_n": 620
+      },
+      "sel_l_hull": {
+        "reference_mae_deg": 2.2677128642888307,
+        "full_mae_deg": 2.765941486630708,
+        "reference_valid_n": 621,
+        "full_valid_n": 616
+      },
+      "cross_model_ensemble": {
+        "reference_mae_deg": 2.319761937698664,
+        "delta_vs_sel_l_hull_deg": 0.05204907340983316,
+        "ci95": [-0.09654713821291344, 0.30539745661817325],
+        "verdict": "NO_GO"
+      }
+    },
+    "retrospective_validation_tta": {
+      "models": 7,
+      "best_single": {
+        "model": "E3",
+        "reference_mae_deg": 2.141698458671477,
+        "valid_n": 620
+      },
+      "cross_model_ensemble": {
+        "reference_mae_deg": 2.160857399938748,
+        "delta_vs_e3_hull_deg": 0.019158941267270444,
+        "ci95": [-0.038642333323914264, 0.1074542229954862],
+        "verdict": "NO_GO"
+      },
+      "protocol_note": "validation/TTA group is not directly rankable against checkpoint_best/no-TTA group"
+    },
+    "external_853": {
+      "E0R_hull_reference_mae_deg": 2.4780600449819263,
+      "SELL_hull_reference_mae_deg": 2.582342777653426,
+      "SELL_hull_full_skeleton_mid_mae_deg": 3.046889799449852,
+      "valid_n": 853,
+      "verdict": "Hull improves Reference in both Multicenter and Prospective; SEL-L gain is not the source"
+    },
+    "current_reference_baseline": "fixed Hull-centroid"
+  },
+  "damr_afr_psf_dedup": {
+    "status": "COMPLETE",
+    "artifact_root": "local/worktrees/ref_axis_campaign_v2_parallel/local/ref_axis_campaign_v2_parallel",
+    "damr": {
+      "completion": "fold_1_pilot_only",
+      "epochs_run": 25,
+      "best_epoch": 13,
+      "reference_mae_deg": 2.4781780454420272,
+      "b0_reference_mae_deg": 2.370654109610064,
+      "pool_reference_mae_deg": 2.290958342052275,
+      "full_mae_deg": 3.035894081240795,
+      "b0_full_mae_deg": 2.8872517781087854,
+      "verdict": "NO_GO_STOP_PILOT"
+    },
+    "afr": {
+      "completion": "five_fold_oof_both_arms",
+      "aligned_reference_mae_deg": 2.5571258395862273,
+      "aligned_reference_delta_deg": 0.03292409951188234,
+      "aligned_reference_ci95": [-0.04185888894898112, 0.11056268547223684],
+      "image_frame_reference_mae_deg": 2.515137461408517,
+      "image_frame_reference_delta_deg": -0.009064278665828053,
+      "image_frame_reference_ci95": [-0.07414267380052994, 0.05449218252582259],
+      "full_mae_deg": [2.9490001705753337, 2.9498369118997028],
+      "b0_full_mae_deg": 2.9392283745382173,
+      "verdict": "NO_GO"
+    },
+    "psf": {
+      "completion": "five_fold_oof_both_modes",
+      "deterministic_reference_mae_deg": 2.50382446931996,
+      "deterministic_reference_delta_deg": -0.020377270754384724,
+      "deterministic_reference_ci95": [-0.06627364484165853, 0.026295303545169332],
+      "mixture_reference_mae_deg": 2.502148997080595,
+      "mixture_reference_delta_deg": -0.02205274299375005,
+      "mixture_reference_ci95": [-0.057653140219756295, 0.012981465446647248],
+      "mixture_full_mae_deg": 2.9233227258112717,
+      "b0_full_mae_deg": 2.9392283745382173,
+      "mixture_mean_id6_weight": 0.9941048772822639,
+      "mixture_argmax_id6_count": 621,
+      "verdict": "NO_GO_COLLAPSED_MIXTURE"
+    },
+    "adjacent_scp": {
+      "reference_mae_deg": 2.473780751804223,
+      "reference_delta_deg": -0.05042098827012207,
+      "reference_ci95": [-0.11244118258060105, 0.01230312029729129],
+      "full_mae_deg": 2.8962288393893023,
+      "verdict": "NO_GO"
+    }
+  },
+  "hail_design": {
+    "status": "PREREGISTERED_NOT_LAUNCHED",
+    "implementation_status": "NOT_STARTED",
+    "name": "HAIL (Hull-Anchored Image-evidence Learning)",
+    "scope": "Retrospective only",
+    "outer_fold": 1,
+    "inner_validation_fold": 2,
+    "train_folds": [0, 3, 4],
+    "outer_baselines": {
+      "hull_reference_mae_deg": 2.015696836633994,
+      "b0_reference_mae_deg": 2.370654109610064,
+      "hull_full_skeleton_mid_mae_deg": 2.7743389005119994,
+      "b0_full_skeleton_mid_mae_deg": 2.8872517781087854,
+      "reference_valid_n": 124,
+      "full_valid_n": 122
+    },
+    "frozen_base": "SEL-L predictions and frozen SEL-L Card-axis policy; Hull-centroid Reference",
+    "base_oof_note": "Frozen standard five-fold SEL-L OOF masks; no base retraining. Individual masks exclude their target case, but base models were trained on the other folds including outer Fold 1; this frozen-OOF stacking limitation must be audited before any five-fold expansion.",
+    "inputs": [
+      "raw B-mode image",
+      "frozen SEL-L predicted ID1/ID6 masks",
+      "Hull geometry"
+    ],
+    "forbidden_inference_inputs": ["label_gold", "TAR/manual lines", "doctor labels", "external cohorts", "mid-gestation images"],
+    "local_evidence_windows": 7,
+    "patch_size": [32, 32],
+    "image_preprocessing": {
+      "read_mode": "IMREAD_UNCHANGED; COLOR_BGR2GRAY if a channel dimension is present",
+      "normalization": "per-case un-augmented p1/p99 to clip [0,1]; all-zero if p99-p1 < 1e-6"
+    },
+    "window_definition": {
+      "half_width_vertebra_center_over_R1": [1.0, 2.0],
+      "half_width_posterior_wall_over_R6": [0.30, 0.60],
+      "half_width_hull_midpoint_over_R6": 0.40,
+      "half_width_posterior_context_over_R6": 0.45,
+      "context_offsets_deg": [-30, 30],
+      "resampling": "bilinear to 32x32; replicate padding outside image; token valid iff anchor is finite and in bounds"
+    },
+    "geometry_token": {
+      "dim": 9,
+      "fields": [
+        "site_onehot_4",
+        "half_width_over_max_R6",
+        "offset_along_Hull_over_R6",
+        "offset_perp_Hull_over_R6",
+        "cos_2theta_H",
+        "sin_2theta_H"
+      ]
+    },
+    "encoder": {
+      "architecture": "Conv3x3(1->16)-GN4-GELU-MaxPool2-Conv3x3(16->32)-GN8-GELU-MaxPool2-Conv3x3(32->64)-GN8-GELU-GAP",
+      "embedding_dim": 64,
+      "groupnorm_bias_zero": true
+    },
+    "per_token_head": {
+      "input_dim": 73,
+      "architecture": "Linear(73->64)-GELU-Dropout(0.1)-Linear(64->2)",
+      "outputs": ["s_raw", "reliability_logit"],
+      "zero_init_last_layer": true,
+      "trainable_parameters_total_with_encoder": 28386
+    },
+    "effective_token_min": 3,
+    "fallback_to_hull": true,
+    "bounded_correction_deg": 8,
+    "training_residual_basis": {
+      "folds": [0, 3, 4],
+      "n_cases": 373,
+      "p98_deg": 7.216756897463284,
+      "within_8deg_fraction": 0.9839142091152815
+    },
+    "parameterization": "w_k=softmax(g_k); s_k=tanh(head_s); t=sum(w_k*s_k); delta=8*t",
+    "zero_init_equals_hull": true,
+    "loss": "SmoothL1(t_pred, clip(delta*/8deg,-1,1), beta=0.25) + 0.01*mean(t_pred^2)",
+    "optimizer": "AdamW lr=3e-4 wd=1e-2 cosine to 1e-5 grad_clip=1.0",
+    "max_epochs": 50,
+    "patience": 10,
+    "batch_size": 16,
+    "seed": 42,
+    "selection_metric": "inner Fold 2 Reference MAE only",
+    "required_control": "HAIL-G image-blind zero-patch control with identical geometry and training protocol",
+    "go_rule": {
+      "reference_delta_max_deg": -0.05,
+      "reference_ci95_upper_lt_deg": 0.0,
+      "full_ci95_upper_lt_deg": 0.05,
+      "severe_error_counts_not_increased": true,
+      "hail_minus_image_blind_delta_max_deg": -0.05,
+      "hail_minus_image_blind_ci95_upper_lt_deg": 0.05
+    },
+    "gpu_training_launched": false,
+    "external_cohorts_sealed": true
+  },
+  "verification": {
+    "cpu_only": true,
+    "cuda_visible_devices": "",
+    "test_runner": "module __main__ (pytest unavailable)",
+    "tests_passed": {
+      "campaign_v2_preflight_and_models": 20,
+      "cahe_ref": 7,
+      "session_a_afr_damr_psf_scp": 28,
+      "total": 55
+    },
+    "json_parse_passed": true,
+    "key_value_crosscheck_passed": true,
+    "git_diff_check_passed": true
   }
 }
