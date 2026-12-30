@@ -111,8 +111,8 @@
   "next_steps": [
     "Unified Hull re-evaluation complete from existing artifacts; fixed Hull remains the Reference baseline",
     "DAMR/AFR/PSF dedup complete and all are NO-GO; do not repeat renamed variants",
-    "HAIL single-fold pilot design is preregistered only; do not start GPU training without explicit user approval",
-    "External cohorts remain sealed for HAIL design and any future model selection"
+    "HAIL single-fold pilot completed with strict preregistered evaluation; verdict NO-GO; do not expand to five folds",
+    "External 853 remains sealed; no external tuning or evaluation was performed for the HAIL pilot"
   ],
   "gpu_budget_max": 4,
   "external_cohorts_sealed": true,
@@ -370,6 +370,130 @@
     },
     "gpu_training_launched": false,
     "external_cohorts_sealed": true
+  },
+  "hail_pilot": {
+    "status": "COMPLETE_NO_GO",
+    "implementation_status": "COMPLETE",
+    "preregistered_commit": "2a36f605a1160a27e59189e8b60b702c7a2c5c70",
+    "frozen_oof_dependency_satisfied": true,
+    "frozen_oof_note": "Each retrospective case uses the SEL-L checkpoint for its own OOF fold and the official validation split matches exactly. Standard frozen five-fold base models trained on other folds including outer Fold 1; no base retraining was performed.",
+    "data_isolation": {
+      "n_cases": 621,
+      "fold_counts": {
+        "0": 125,
+        "1": 124,
+        "2": 124,
+        "3": 124,
+        "4": 124
+      },
+      "train_folds": [0, 3, 4],
+      "train_n": 373,
+      "inner_fold": 2,
+      "inner_n": 124,
+      "outer_fold": 1,
+      "outer_n": 124,
+      "outer_excluded_from_training_and_selection": true,
+      "uses_gt_mask_for_inference": false,
+      "uses_manual_axis_for_inference": false,
+      "uses_doctor_input": false,
+      "sel_l_checkpoint_sha256_verified": true,
+      "sel_l_checkpoints_unchanged_after_pilot": true
+    },
+    "feature_audit": {
+      "n_cases": 621,
+      "hull_invalid_n": 0,
+      "valid_tokens_all_7_n": 621,
+      "fallback_n": 0,
+      "feature_sha256": "bb01f3204da29d1adef634fd53117f4cac63c992ca5f2334a36b956a0f1dae33"
+    },
+    "gpu": {
+      "training_device": "cuda:0 (CUDA_VISIBLE_DEVICES=2)",
+      "physical_gpu_index": 2,
+      "gpu_name": "NVIDIA H20-3e",
+      "gpu_uuid": "f039d5f5-2b85-1055-5c5f-6683dca06d0d",
+      "evaluation_device": "cpu",
+      "this_task_gpu_count": 1,
+      "sidehead_jobs_untouched": true
+    },
+    "training": {
+      "seed": 42,
+      "batch_size": 16,
+      "max_epochs": 50,
+      "patience": 10,
+      "hail": {
+        "epochs_run": 20,
+        "best_epoch": 10,
+        "inner_reference_mae_deg": 2.330329425873295,
+        "checkpoint": "local/hail_pilot_v1/runs/hail/best.pt",
+        "checkpoint_sha256": "048f8d4305606f358f3cff01ac0675f66018a0049fa03db6601b1c77099d67b1"
+      },
+      "hail_g": {
+        "epochs_run": 26,
+        "best_epoch": 16,
+        "inner_reference_mae_deg": 2.3300889153634348,
+        "checkpoint": "local/hail_pilot_v1/runs/hail_g/best.pt",
+        "checkpoint_sha256": "a2a1cec57e7b060e1bc6abcc6d6d53b94a23c8c2b3ce4bc42c1d0b5728afe19c"
+      }
+    },
+    "outer_fold_1_metrics": {
+      "reference": {
+        "H0_hull_mae_deg": 2.0156968366339933,
+        "H1_hail_mae_deg": 1.9599110874308447,
+        "H1_hail_g_mae_deg": 1.9570813549974024,
+        "hail_minus_hull_delta_deg": -0.05578574920314869,
+        "hail_minus_hull_ci95": [-0.12638099537324873, 0.017707599308266875],
+        "hail_minus_hail_g_delta_deg": 0.0028297324334421465,
+        "hail_minus_hail_g_ci95": [-0.0008340557256052571, 0.0065034394302675765],
+        "valid_n": 124
+      },
+      "card": {
+        "frozen_sel_l_card_mae_deg": 2.44351941887754,
+        "skeleton_mid_mae_deg": 3.1445406862315743,
+        "midpoint_tls_mae_deg": 2.6618155823096292
+      },
+      "full_angle": {
+        "frozen_sel_l_card": {
+          "H0_hull_mae_deg": 2.7743385868591433,
+          "H1_hail_mae_deg": 2.8128069309931587,
+          "hail_minus_hull_delta_deg": 0.03846834413401548,
+          "hail_minus_hull_ci95": [-0.03452383859979933, 0.11122404616973491],
+          "H0_gt10_n": 3,
+          "H1_gt10_n": 4,
+          "valid_n": 122
+        },
+        "SkeletonMid": {
+          "H0_hull_mae_deg": 2.9314634349854747,
+          "H1_hail_mae_deg": 2.95058237604702,
+          "hail_minus_hull_delta_deg": 0.0191189410615446,
+          "hail_minus_hull_ci95": [-0.0544043024115193, 0.0917762348694927],
+          "valid_n": 124
+        },
+        "MidpointTLS": {
+          "H0_hull_mae_deg": 3.1099661765759157,
+          "H1_hail_mae_deg": 3.1518863546547373,
+          "hail_minus_hull_delta_deg": 0.0419201780788213,
+          "hail_minus_hull_ci95": [-0.0314933447213254, 0.1160330193580381],
+          "valid_n": 122
+        }
+      }
+    },
+    "go_rule": {
+      "completeness_pass": true,
+      "reference_pass": false,
+      "full_primary_frozen_sel_l_card_pass": false,
+      "image_attribution_pass": false,
+      "verdict": "NO-GO"
+    },
+    "verification": {
+      "cpu_unit_tests_passed": 9,
+      "feature_oof_audit_passed": true,
+      "hull_vs_cahe_max_axial_diff_deg": 2.842170943040401e-14,
+      "card_axes_vs_formal_evaluation_passed": true,
+      "json_parse_passed": true,
+      "git_diff_check_passed": true
+    },
+    "five_fold_expansion_started": false,
+    "external_853_accessed": false
   },
   "verification": {
     "cpu_only": true,

@@ -598,3 +598,85 @@ ps -eo pid,etime,%cpu,cmd | grep -E "python.*train" | grep -v grep
 **交付验证（CPU-only）：** 使用各测试文件自带 `__main__` 入口（环境无 `pytest`）并通过：Campaign v2 既有 preflight/model 测试 20/20、CAHE-Ref 测试 7/7、会话 A 的 AFR/DAMR/PSF/SCP 测试 28/28；`campaign_state.json` 可解析且关键数值与冻结 summary 核对一致，`git diff --check` 通过。测试期间设置 `CUDA_VISIBLE_DEVICES=''`，未启动 GPU 或训练任务。
 
 本轮仅更新本主报告与 `experiments/REF_AXIS_CAMPAIGN_V2/campaign_state.json`；未改任何原数据、GT、Fold、Manifest、checkpoint、历史预测或其他任务文件，未执行 `git push`。
+
+---
+
+## 12. HAIL 单折 Pilot 实施与评价（2026-12-30，COMPLETE / NO-GO）
+
+> §11.4–§11.5 保留预注册冻结时的设计状态；本节记录随后一次、且仅一次预注册 Pilot 的实际实现与评价。未修改 §11.4 的结构、输入、边界、初始化、损失或 GO 规则。
+
+### 12.1 实现与数据隔离
+
+**Frozen-OOF 数据依赖：满足。** 使用既有 `local/sel_enc_f2_f4/evaluation/fivefold_case_level.csv` 中 `SELL` 五折 OOF 预测：
+
+- 621/621 例的预测 key 与官方 `splits_final.json` validation 集合逐折完全一致（125/124/124/124/124）。
+- 5 个 SEL-L `checkpoint_best.pth` 的 SHA256 与 `experiments/SEL_L_REFERENCE/config_v1.json` 一致，并在特征准备和 Pilot 结束后再次核验未变化。
+- 每例仅使用未训练该病例的 SEL-L fold checkpoint 生成的预测 Mask；未使用 GT Mask 替代预测 Mask。
+- 特征准备函数只接收原始 B-mode `img_path` 与 `pred_path`；未读取 `label_gold`、TAR、医生标注、manual axis 或外部队列。原始 B-mode 与预测 Mask 尺寸 621/621 匹配。
+- 训练折固定为 Fold 0/3/4（373 例），内层选模固定为 Fold 2（124 例）；外层 Fold 1（124 例）不进入训练张量、损失或选模流程。训练/内层/外层 UID 无重叠。
+- 已知基座依赖保留：标准五折 SEL-L OOF 的各基座模型在训练时见过其余折（含外层 Fold 1），这是预注册中已登记的 frozen-OOF stacking 限制；本轮没有重训或绕过 SEL-L 基座。
+
+**冻结实现核对：** 7 个局部窗、p1/p99 归一化、Shared CNN + GroupNorm、9 维 Geometry Token、73→64→2 Evidence Head、8° 有界修正、有效 token <3 回退 Hull 均按 §11.4 实现；模型 28,386 个可训练参数。621/621 例均得到 7/7 个有效 token、0 个 Hull 无效、0 个回退。Hull 轴与 CAHE-Ref 冻结值最大轴差 `2.84e-14°`；Fold 1 的 Skeleton-mid 与 Midpoint TLS 复算结果与既有正式评价表最大轴差分别为 `2.84e-14°` 与 `1.42e-14°`。
+
+**训练运行：** 仅使用物理 GPU 2（`GPU-f039d5f5-2b85-1055-5c5f-6683dca06d0d`，NVIDIA H20-3e）；启动前该卡有他任务约 1.6 GiB、利用率 0%，GPU 0/1 的 SideHead 子进程未触碰。训练配置固定 seed 42、batch 16、最多 50 epoch、inner Fold 2 Reference MAE patience 10；评价在 CPU 上执行，未访问 External 853。
+
+| 臂 | epochs_run | best_epoch | inner Fold 2 Ref MAE | inner Ref valid | fallback | checkpoint |
+|---|---:|---:|---:|---:|---:|---|
+| **HAIL** | 20 | 10 | 2.3303° | 124/124 | 0 | `local/hail_pilot_v1/runs/hail/best.pt` |
+| **HAIL-G** | 26 | 16 | 2.3301° | 124/124 | 0 | `local/hail_pilot_v1/runs/hail_g/best.pt` |
+
+### 12.2 H0 / H1 Reference 对比（outer Fold 1）
+
+同 UID 配对，Reference 有效 `124/124`；配对 Bootstrap 10,000 次、seed 42。
+
+| 方法 | Ref MAE | MedAE | P95 | >5° | >10° | >20° | 有效 N | 改善 / 恶化（vs Hull） |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| H0：SEL-L + Hull | 2.0157° | 1.7224° | 4.8846° | 6 | 0 | 0 | 124/124 | — |
+| H1：SEL-L + HAIL | **1.9599°** | 1.7014° | 4.9658° | 6 | 0 | 0 | 124/124 | 68 / 56 |
+| 图像盲对照：HAIL-G | 1.9571° | 1.7059° | 4.9699° | 6 | 0 | 0 | 124/124 | 68 / 56 |
+
+**配对 Bootstrap（Δ = 后者 − 前者）：**
+
+- HAIL − Hull：`−0.0558°`，95% CI `[−0.1264°, +0.0177°]`；点估计改善但 CI 跨 0。
+- HAIL-G − Hull：`−0.0586°`，95% CI `[−0.1295°, +0.0154°]`；与 HAIL 几乎相同。
+- HAIL − HAIL-G：`+0.0028°`，95% CI `[−0.0008°, +0.0065°]`；无图像证据增益。
+
+### 12.3 Card 与 Full Angle（冻结 Card + 两种指定后处理）
+
+Card 分支在 H0/H1 间完全冻结，以下为 outer Fold 1 的 Card 误差：
+
+| Card 方法 | 有效 N | MAE | MedAE | P95 | >5° / >10° / >20° | 无效原因 |
+|---|---:|---:|---:|---:|---:|---|
+| **SEL-L 冻结 Card（D_card）** | 122/124 | 2.4435° | 2.0535° | 5.7507° | 8 / 2 / 1 | 2 例 D_card 不可用 |
+| Fixed Skeleton-mid | 124/124 | 3.1445° | 2.0065° | 5.9711° | 12 / 3 / 2 | 无 |
+| Midpoint Trajectory TLS | 122/124 | 2.6618° | 1.9570° | 5.4824° | 9 / 2 / 2 | 2 例互近邻配对仅 2 对（`pairs_2`） |
+
+Full Angle 分别使用冻结 Card、Skeleton-mid 与 Midpoint TLS；每种 Card 方法与 H0/H1 使用相同有效 UID 配对：
+
+| Card 方法 | Ref | 有效 N | Full MAE | MedAE | P95 | >5° / >10° / >20° | HAIL − Hull Δ [95% CI] |
+|---|---|---:|---:|---:|---:|---:|---:|
+| SEL-L 冻结 Card（预注册安全性终点） | H0 Hull | 122/124 | 2.7743° | 2.0495° | 7.0278° | 11 / 3 / 1 | +0.0385° `[−0.0345, +0.1112]` |
+| SEL-L 冻结 Card | H1 HAIL | 122/124 | 2.8128° | 2.0079° | 7.3340° | 13 / 4 / 1 | 改善 57 / 恶化 65 |
+| Fixed Skeleton-mid | H0 Hull | 124/124 | 2.9315° | 2.0783° | 8.5827° | 13 / 4 / 1 | +0.0191° `[−0.0544, +0.0918]` |
+| Fixed Skeleton-mid | H1 HAIL | 124/124 | 2.9506° | 2.0076° | 8.6775° | 17 / 4 / 1 | 改善 58 / 恶化 66 |
+| Midpoint Trajectory TLS | H0 Hull | 122/124 | 3.1100° | 2.2020° | 7.6580° | 15 / 4 / 2 | +0.0419° `[−0.0315, +0.1160]` |
+| Midpoint Trajectory TLS | H1 HAIL | 122/124 | 3.1519° | 2.1910° | 7.3688° | 16 / 4 / 2 | 改善 56 / 恶化 66 |
+
+HAIL-G 的 Full Angle 与 HAIL 几乎重合：冻结 Card 2.8136°、Skeleton-mid 2.9511°、Midpoint TLS 3.1521°；HAIL − HAIL-G 的 Full Δ 分别为 `−0.0008°`、`−0.0005°`、`−0.0002°`，CI 均跨 0。
+
+### 12.4 GO / NO-GO 判定
+
+| 预注册条件 | 结果 | 判定 |
+|---|---|---|
+| 完整性：Ref 124/124；冻结 Card Full 122/122 | 均满足 | PASS |
+| Reference：Δ ≤ −0.05° 且 CI 上界 < 0 | Δ `−0.0558°`，CI 上界 `+0.0177°` | **FAIL** |
+| 临床安全：Full CI 上界 < +0.05° 且 >10°/>20° 不增加 | Δ `+0.0385°`，CI 上界 `+0.1112°`；>10° `3→4` | **FAIL** |
+| 图像证据归因：HAIL − HAIL-G Δ ≤ −0.05° | Δ `+0.0028°` | **FAIL** |
+
+**最终裁定：NO-GO。** HAIL 学到的主要是约 `+0.42°` 的近常数修正（权重近均匀、HAIL 与 HAIL-G 轴差均值仅 `0.0173°`），原始局部图像证据没有带来可辨识增量；Reference 尾部也未改善，且冻结 Card 下的 Full Angle 点估计变差。按预注册规则停止：**不扩展到其余四折，不访问 External 853，不做超参数、seed 或结构补救。**
+
+### 12.5 复现与交付
+
+- 代码：`experiments/HAIL_PILOT_V1/`（`config.py`、`data.py`、`model.py`、`pilot.py`、`tests/test_hail.py`）。
+- 本地产物（gitignored）：`local/hail_pilot_v1/features_v1/`、`local/hail_pilot_v1/runs/{hail,hail_g}/`、`local/hail_pilot_v1/evaluation/{summary.json,case_level_outer.csv,paired_bootstrap.csv}`。
+- 单测：HAIL CPU 测试 9/9 通过；特征/OOF 隔离核查、Hull 与 Card 轴冻结值一致性核查、JSON 解析与 `git diff --check` 均通过。训练使用 GPU 2，评价未占用 GPU；SEL-L checkpoint 哈希在训练前后不变。
