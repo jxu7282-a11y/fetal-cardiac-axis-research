@@ -68,16 +68,19 @@ BASELINE_W010 = MidSourceSpec(
 )
 
 
-def _new_mid(key: str, kind: str, trainer: str) -> MidSourceSpec:
+def _new_mid(key: str, kind: str, trainer: str, sha256: str = "pending") -> MidSourceSpec:
     relative = (
         Path("local/het_merged_sidehead_arch_v1/results_nnunet") / MID_DATASET
         / f"{trainer}__nnUNetPlansFrom501__2d/fold_all/checkpoint_final.pth"
     )
-    return MidSourceSpec(key=key, kind=kind, trainer=trainer, relative_path=relative, sha256="pending")
+    return MidSourceSpec(key=key, kind=kind, trainer=trainer, relative_path=relative, sha256=sha256)
 
 
 NEW_MID_SOURCES: tuple[MidSourceSpec, ...] = (
-    _new_mid("SPATIAL", "spatial", "nnUNetTrainer_HETArchSideSpatial"),
+    _new_mid(
+        "SPATIAL", "spatial", "nnUNetTrainer_HETArchSideSpatial",
+        sha256="ac4ef2295b38a4e6b1a3a5fd296c0bf6cb81e696b1700e191ebd649ce4ad477b",
+    ),
     _new_mid("MULTISCALE", "multiscale", "nnUNetTrainer_HETArchSideMultiScale"),
 )
 

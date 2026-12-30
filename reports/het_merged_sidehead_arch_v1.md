@@ -1,7 +1,7 @@
 # HET-Merged 中孕 SideHead 架构消融 → Stage 0–2 迁移 → 外部评价 v1
 
 **日期：** 2026-12-30（进行中）
-**状态：** CPU 预检通过；两个中孕 300-epoch 训练已启动（Spatial / Multi-scale，GPU 0 / GPU 1）。
+**状态：** Spatial 中孕 300-epoch 完成（exit 0，val Dice 0.97241，SHA `ac4ef229…477b`）；Spatial 早孕 Stage 0–2 迁移 Fold 0/1/2 已启动；Multi-scale 中孕训练中（Epoch 192+）。
 **范围：** 固定非架构变量的中孕 SideHead 架构消融；早孕仅迁移 Encoder Stage 0–2（Stage 3–7 用 E0-R 初始化）；不重复训练 ACRAN/REF-AXIS 任务，不触碰其他任务文件。
 **代码：** `experiments/HET_MERGED_SIDEHEAD_ARCH_V1/`；启动脚本：`scripts/87_train_het_sidehead_arch_mid.sh`
 
@@ -99,3 +99,31 @@
 | `experiments/HET_MERGED_SIDEHEAD_ARCH_V1/tests/test_side_heads.py` | 单元测试 |
 | `scripts/87_train_het_sidehead_arch_mid.sh` | 中孕启动脚本 |
 | `local/het_merged_sidehead_arch_v1/` | 结果、日志、checkpoint（gitignored） |
+
+---
+
+## 9. 2026-12-30 22:47 早孕 Stage 0–2 迁移启动（Spatial）
+
+**Spatial 中孕训练完成：** `exit=0`，300 epoch，`Mean Validation Dice 0.9724123947585768`；
+checkpoint：`local/het_merged_sidehead_arch_v1/results_nnunet/Dataset507_MidPregnancyCardiac_MergedThorax_Encoded_Dedup890/nnUNetTrainer_HETArchSideSpatial__nnUNetPlansFrom501__2d/fold_all/checkpoint_final.pth`，
+SHA256 `ac4ef2295b38a4e6b1a3a5fd296c0bf6cb81e696b1700e191ebd649ce4ad477b`（已冻结进 `config.py`）。
+
+**早孕 Stage 0–2 迁移（spatial）已启动**（`nnUNetTrainer_HETArchEarlySpatialS02`）：
+
+- 初始化日志：`HET SideHead-Arch early init: arm=E0R source=SPATIAL source_sha256=ac4ef229… stages=[0, 1, 2] transferred_params=287904 content_sha256=7f163b96…`
+- 迁移内容：仅 Encoder Stage 0–2（287,904 参数）；Stage 3–7 与 decoder/7 类头来自 E0-R 初始化；无 SideHead、无早孕 SideLoss。
+- 运行记录：
+
+| Fold | 启动 | PID | GPU | 速度 | 预计完成 |
+|---|---|---|---|---:|---|
+| 0 | 22:47 | 973806 | 0 | ~77 s/epoch | ≈05:15 |
+| 1 | 23:14 | 1142174 | 2 | — | ≈06:00 |
+| 2 | 23:14 | 1142153 | 3 | — | ≈06:00 |
+
+- 当前项目 GPU 占用：4 张（GPU 0/2/3 早孕 spatial + GPU 1 Multi-scale 中孕），未超 4 张上限。
+- Fold 3/4 待有 GPU 释放后启动（预计 Multi-scale 中孕 ~03:00 结束或 Fold 0/1/2 完成后）。
+
+**下一步：**
+1. Multi-scale 中孕完成后冻结其 SHA256，按同样 Stage 0–2 方式启动早孕 5 折。
+2. Spatial Fold 3/4 启动。
+3. 全部完成后做五折 OOF 评价（Card / Reference / Full Angle；配对 Bootstrap / BH）与外部评价。
