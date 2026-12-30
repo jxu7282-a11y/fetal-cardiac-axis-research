@@ -15,6 +15,7 @@ import pandas as pd
 import torch
 
 from experiments.SEL_L_REFERENCE.metrics import paired_bootstrap
+from experiments.SEL_L_REFERENCE.geometry import sel_l_card_axis_from_row
 from src.cardiac_axis.angles import acute_angle_between_lines, axial_abs_error
 from src.cardiac_axis.masks import load_label_mask
 from src.cardiac_axis.midline_tls import midpoint_tls_from_mask
@@ -174,14 +175,27 @@ def _slice_tensors(cache: dict, indices: np.ndarray) -> tuple[torch.Tensor, ...]
     return patches, geometry, valid_tokens, hull_axis
 
 
-def _split_development_indices(folds: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Return train/inner positions while proving outer Fold 1 is absent."""
+def _split_development_indices(
+    folds: np.ndarray,
+    *,
+    outer_fold: int | None = None,
+    inner_fold: int | None = None,
+    train_folds: list[int] | tuple[int, ...] | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return train/inner positions while proving the outer fold is absent."""
     folds = np.asarray(folds, dtype=np.int64)
-    outer_fold = int(FROZEN_CONFIG["outer_fold"])
-    inner_fold = int(FROZEN_CONFIG["inner_val_fold"])
-    train_folds = [int(value) for value in FROZEN_CONFIG["train_folds"]]
+    outer_fold = int(FROZEN_CONFIG["outer_fold"] if outer_fold is None else outer_fold)
+    inner_fold = int(FROZEN_CONFIG["inner_val_fold"] if inner_fold is None else inner_fold)
+    train_folds = [
+        int(value)
+        for value in (
+            FROZEN_CONFIG["train_folds"] if train_folds is None else train_folds
+        )
+    ]
+    if set(train_folds) | {outer_fold, inner_fold} != set(range(5)):
+        raise RuntimeError("train/inner/outer folds do not partition 0..4")
     if np.any(folds == outer_fold):
-        raise RuntimeError("outer Fold 1 leaked into development folds")
+        raise RuntimeError(f"outer Fold {outer_fold} leaked into development folds")
     train_positions = np.flatnonzero(np.isin(folds, train_folds))
     inner_positions = np.flatnonzero(folds == inner_fold)
     if np.intersect1d(train_positions, inner_positions).size:
@@ -196,34 +210,63 @@ def train_one_arm(
     output_dir: Path,
     device: torch.device,
     feature_audit: dict,
+    *,
+    fold_spec: dict | None = None,
+    run_dir: Path | None = None,
 ) -> dict:
     if arm not in ARMS:
         raise ValueError(f"unknown arm: {arm}")
-    config = FROZEN_CONFIG
+    if fold_spec is None:
+        fold_spec = {
+            "outer_fold": int(FROZEN_CONFIG["outer_fold"]),
+            "inner_val_fold": int(FROZEN_CONFIG["inner_val_fold"]),
+            "train_folds": [int(value) for value in FROZEN_CONFIG["train_folds"]],
+            "source": "FROZEN_CONFIG (Fold 1 pilot)",
+        }
+    outer_fold = int(fold_spec["outer_fold"])
+    inner_fold = int(fold_spec["inner_val_fold"])
+    train_folds = [int(value) for value in fold_spec["train_folds"]]
+    if set(train_folds) | {outer_fold, inner_fold} != set(range(5)):
+        raise RuntimeError("fold specification does not partition 0..4")
+    config = dict(FROZEN_CONFIG)
+    config["outer_fold"] = outer_fold
+    config["inner_val_fold"] = inner_fold
+    config["train_folds"] = train_folds
+    config["selection_metric"] = f"inner Fold {inner_fold} Reference MAE only"
+    config["fold_mapping_source"] = fold_spec.get("source", "explicit")
     seed = int(config["seed"])
     _seed_everything(seed)
     torch.set_num_threads(1)
 
-    # Keep outer Fold 1 completely outside the training/model-selection tensor.
+    # Keep the outer fold completely outside the training/model-selection tensor.
+    development_folds = sorted(set(range(5)) - {outer_fold})
     development_positions = np.flatnonzero(
-        table["fold"].isin([0, 2, 3, 4]).to_numpy()
+        table["fold"].isin(development_folds).to_numpy()
     )
     dev_folds = table["fold"].to_numpy()[development_positions]
-    train_local, inner_local = _split_development_indices(dev_folds)
-    if len(train_local) != 373 or len(inner_local) != 124:
+    train_local, inner_local = _split_development_indices(
+        dev_folds,
+        outer_fold=outer_fold,
+        inner_fold=inner_fold,
+        train_folds=train_folds,
+    )
+    expected_train = int(table["fold"].isin(train_folds).sum())
+    expected_inner = int(table["fold"].eq(inner_fold).sum())
+    if len(train_local) != expected_train or len(inner_local) != expected_inner:
         raise RuntimeError(
-            f"unexpected split sizes: train={len(train_local)}, inner={len(inner_local)}"
+            f"unexpected split sizes: train={len(train_local)}/{expected_train}, "
+            f"inner={len(inner_local)}/{expected_inner}"
         )
     if np.intersect1d(train_local, inner_local).size:
         raise RuntimeError("training and inner validation indices overlap")
-    if table.iloc[development_positions]["fold"].eq(int(config["outer_fold"])).any():
-        raise RuntimeError("outer Fold 1 leaked into development tensor")
+    if table.iloc[development_positions]["fold"].eq(outer_fold).any():
+        raise RuntimeError(f"outer Fold {outer_fold} leaked into development tensor")
 
     train_global = development_positions[train_local]
     inner_global = development_positions[inner_local]
     train_uids = table.iloc[train_global]["uid"].astype(str).tolist()
     inner_uids = table.iloc[inner_global]["uid"].astype(str).tolist()
-    outer_uids = table.loc[table["fold"].eq(int(config["outer_fold"])), "uid"].astype(str).tolist()
+    outer_uids = table.loc[table["fold"].eq(outer_fold), "uid"].astype(str).tolist()
     if set(train_uids) & set(inner_uids) or set(train_uids) & set(outer_uids):
         raise RuntimeError("train/inner/outer UID overlap detected")
 
@@ -254,7 +297,7 @@ def train_one_arm(
         eta_min=float(config["training"]["cosine_eta_min"]),
     )
 
-    run_dir = output_dir / "runs" / arm
+    run_dir = Path(run_dir) if run_dir is not None else output_dir / "runs" / arm
     run_dir.mkdir(parents=True, exist_ok=True)
     checkpoint_path = run_dir / "best.pt"
     batch_size = int(config["training"]["batch_size"])
@@ -348,6 +391,7 @@ def train_one_arm(
                     "epoch": int(epoch),
                     "state_dict": model.state_dict(),
                     "config": config,
+                    "fold_spec": fold_spec,
                     "parameter_count": parameter_count,
                     "selection_metrics": inner_summary,
                     "train_uids_sha256": _uids_sha256(train_uids),
@@ -371,6 +415,7 @@ def train_one_arm(
         "outer_fold": int(config["outer_fold"]),
         "inner_val_fold": int(config["inner_val_fold"]),
         "train_folds": config["train_folds"],
+        "fold_spec": fold_spec,
         "train_n": len(train_local),
         "inner_n": len(inner_local),
         "train_uids_sha256": _uids_sha256(train_uids),
@@ -412,11 +457,16 @@ def _compute_card_axes(outer_table: pd.DataFrame) -> pd.DataFrame:
         tls = midpoint_tls_from_mask(
             mask, step_px=float(FROZEN_CONFIG["evaluation"]["midpoint_step_px"])
         )
+        frozen_card = float(
+            sel_l_card_axis_from_row(
+                {"fold": row.fold, "B_card": row.B_card, "D_card": row.D_card}
+            )
+        )
         rows.append(
             {
                 "uid": row.uid,
-                "card_axis_frozen_sel_l": float(row.D_card),
-                "card_valid_frozen_sel_l": bool(math.isfinite(float(row.D_card))),
+                "card_axis_frozen_sel_l": frozen_card,
+                "card_valid_frozen_sel_l": bool(math.isfinite(frozen_card)),
                 "card_axis_SkeletonMid": float(skeleton["card_axis"]),
                 "card_valid_SkeletonMid": bool(skeleton["valid"]),
                 "card_reason_SkeletonMid": str(skeleton["reason"]),

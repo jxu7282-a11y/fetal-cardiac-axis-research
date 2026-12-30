@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import math
+import json
 import sys
 from pathlib import Path
 
 import cv2
 import numpy as np
+import pandas as pd
 import torch
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -19,13 +21,22 @@ from experiments.HAIL_PILOT_V1.data import (  # noqa: E402
     extract_patch,
     load_oof_case_table,
 )
+from experiments.HAIL_PILOT_V1.config import (  # noqa: E402
+    FROZEN_CONFIG,
+    SEL_L_CONFIG_JSON,
+    fold_mapping,
+)
+from experiments.HAIL_PILOT_V1.fivefold import _validate_oof_frame  # noqa: E402
 from experiments.HAIL_PILOT_V1.model import (  # noqa: E402
     HAILNet,
     count_parameters,
     hail_loss,
     target_t_from_axes,
 )
-from experiments.HAIL_PILOT_V1.pilot import _split_development_indices  # noqa: E402
+from experiments.HAIL_PILOT_V1.pilot import (  # noqa: E402
+    _compute_card_axes,
+    _split_development_indices,
+)
 from src.cardiac_axis.angles import axial_abs_error  # noqa: E402
 
 
@@ -154,6 +165,62 @@ def test_real_oof_table_isolation_contract():
     assert all(item["keys_equal_official_val"] for item in audit["official_split_checks"].values())
     assert len(audit["checkpoint_hashes"]) == 5
     assert all(item["sha256"] == item["expected_sha256"] for item in audit["checkpoint_hashes"].values())
+
+
+def test_fold_mapping_reads_repository_inner_offset():
+    sel_config = json.loads(SEL_L_CONFIG_JSON.read_text(encoding="utf-8"))
+    offset = int(sel_config["acran"]["inner_val_fold_offset"])
+    seen = []
+    for outer in range(5):
+        mapping = fold_mapping(outer)
+        assert mapping["inner_val_fold"] == (outer + offset) % 5
+        assert mapping["inner_val_fold_offset"] == offset
+        assert mapping["source"].endswith("::acran.inner_val_fold_offset")
+        assert set(mapping["train_folds"]) | {outer, mapping["inner_val_fold"]} == set(range(5))
+        assert len(mapping["train_folds"]) == 3
+        assert outer not in mapping["train_folds"]
+        assert mapping["inner_val_fold"] not in mapping["train_folds"]
+        seen.append((outer, mapping["inner_val_fold"], tuple(mapping["train_folds"])))
+    assert seen[1] == (1, 2, (0, 3, 4))
+
+
+def test_oof_table_validation_catches_missing_and_duplicate_uids():
+    table, _ = load_oof_case_table()
+    minimal = table[["uid", "fold", "class", "pred_path"]].copy()
+    audit = _validate_oof_frame(minimal, table)
+    assert audit["n_rows"] == 621 and audit["each_uid_once"] is True
+    try:
+        _validate_oof_frame(minimal.iloc[:-1], table)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("missing UID was not rejected")
+    duplicate = pd.concat([minimal.iloc[:-1], minimal.iloc[[0]]], ignore_index=True)
+    try:
+        _validate_oof_frame(duplicate, table)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("duplicate UID was not rejected")
+
+
+def test_frozen_card_policy_uses_b_card_fold0_and_d_card_other_folds():
+    table, _ = load_oof_case_table()
+    sample = pd.concat(
+        [table[table["fold"].eq(0)].head(1), table[table["fold"].eq(1)].head(1)],
+        ignore_index=True,
+    )
+    result = _compute_card_axes(sample).set_index("uid")
+    expected_b = float(sample.iloc[0]["B_card"])
+    expected_d = float(sample.iloc[1]["D_card"])
+    assert abs(axial_abs_error(result.iloc[0]["card_axis_frozen_sel_l"], expected_b)) < 1e-6
+    assert abs(axial_abs_error(result.iloc[1]["card_axis_frozen_sel_l"], expected_d)) < 1e-6
+
+
+def test_primary_full_gate_method_is_registered_for_fivefold_evaluation():
+    primary = FROZEN_CONFIG["evaluation"]["primary_full_gate_method"]
+    assert primary == "frozen_sel_l_card"
+    assert primary in FROZEN_CONFIG["evaluation"]["full_card_methods"]
 
 
 if __name__ == "__main__":

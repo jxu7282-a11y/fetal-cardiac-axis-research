@@ -5,6 +5,7 @@ The values here mirror the preregistered design in
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,6 +22,7 @@ EXISTING_CARD_CASE_CSV = (
 
 DEFAULT_OUT_DIR = ROOT / "local/hail_pilot_v1"
 DEFAULT_CACHE_DIR = DEFAULT_OUT_DIR / "features_v1"
+HAIL_G_FIVEFOLD_OUT_DIR = ROOT / "local/hail_g_fivefold_v1"
 
 EXPECTED_PRED_DIRS = {
     0: ROOT / "local/sel_enc_f0/eval_preds/SELL_best_notta",
@@ -115,6 +117,39 @@ FROZEN_CONFIG = {
 }
 
 
+FOLD_MAPPING_SOURCE = f"{SEL_L_CONFIG_JSON.relative_to(ROOT)}::acran.inner_val_fold_offset"
+
+HAIL_G_FIVEFOLD_GATE = {
+    "scope": "exploratory_multi_fold_extension_not_confirmatory",
+    "complete_n": 621,
+    "reference_delta_max_deg": -0.05,
+    "reference_ci95_upper_lt_deg": 0.0,
+    "minimum_improved_folds": 4,
+    "full_ci95_upper_lt_deg": 0.05,
+    "severe_error_counts_not_increased": True,
+}
+
+
+def fold_mapping(outer_fold: int) -> dict:
+    """Read the repository's SEL-L inner-validation offset and derive one fold."""
+    outer_fold = int(outer_fold)
+    if outer_fold not in range(5):
+        raise ValueError(f"outer fold must be in 0..4, got {outer_fold}")
+    sel_config = json.loads(SEL_L_CONFIG_JSON.read_text(encoding="utf-8"))
+    offset = int(sel_config["acran"].get("inner_val_fold_offset", 1))
+    inner_fold = int((outer_fold + offset) % 5)
+    if inner_fold == outer_fold:
+        raise RuntimeError("inner validation fold must differ from outer fold")
+    train_folds = sorted(set(range(5)) - {outer_fold, inner_fold})
+    return {
+        "outer_fold": outer_fold,
+        "inner_val_fold": inner_fold,
+        "train_folds": train_folds,
+        "inner_val_fold_offset": offset,
+        "source": FOLD_MAPPING_SOURCE,
+    }
+
+
 __all__ = [
     "ROOT",
     "CASE_LEVEL_CSV",
@@ -126,6 +161,10 @@ __all__ = [
     "EXISTING_CARD_CASE_CSV",
     "DEFAULT_OUT_DIR",
     "DEFAULT_CACHE_DIR",
+    "HAIL_G_FIVEFOLD_OUT_DIR",
     "EXPECTED_PRED_DIRS",
     "FROZEN_CONFIG",
+    "FOLD_MAPPING_SOURCE",
+    "HAIL_G_FIVEFOLD_GATE",
+    "fold_mapping",
 ]

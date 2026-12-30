@@ -1,0 +1,162 @@
+{
+  "experiment_id": "HAIL_G_FIVEFOLD_V1",
+  "version": "v1",
+  "date": "2026-12-30",
+  "status": "COMPLETED_NO_GO",
+  "scope": "exploratory_multi_fold_extension_not_confirmatory",
+  "source_pilot": {
+    "path": "local/hail_pilot_v1",
+    "outer_fold": 1,
+    "inner_val_fold": 2,
+    "train_folds": [0, 3, 4],
+    "checkpoint": "local/hail_pilot_v1/runs/hail_g/best.pt",
+    "checkpoint_sha256": "a2a1cec57e7b060e1bc6abcc6d6d53b94a23c8c2b3ce4bc42c1d0b5728afe19c",
+    "retrained": false,
+    "history": "local/hail_pilot_v1/runs/hail_g/history.csv",
+    "summary": "local/hail_pilot_v1/runs/hail_g/summary.json",
+    "case_level_evaluation": "local/hail_pilot_v1/evaluation/case_level_outer.csv"
+  },
+  "fold_mapping_source": "experiments/SEL_L_REFERENCE/config_v1.json::acran.inner_val_fold_offset",
+  "folds": {
+    "0": {
+      "inner_val_fold": 1,
+      "train_folds": [2, 3, 4],
+      "train_n": 372,
+      "inner_n": 124,
+      "epochs_run": 38,
+      "best_epoch": 28,
+      "best_inner_ref_mae_deg": 1.9548444949811505,
+      "checkpoint": "local/hail_g_fivefold_v1/runs/fold_0/hail_g/best.pt",
+      "checkpoint_sha256": "27594a7e9f770c4d87f4ecb6a0388541db67ebafbc81eeaf488f375b19db0b1f",
+      "gpu_index": 2,
+      "gpu_uuid": "GPU-f039d5f5-2b85-1055-5c5f-6683dca06d0d",
+      "log": "local/hail_g_fivefold_v1/logs/fold_0.log"
+    },
+    "1": {
+      "inner_val_fold": 2,
+      "train_folds": [0, 3, 4],
+      "train_n": 373,
+      "inner_n": 124,
+      "epochs_run": 26,
+      "best_epoch": 16,
+      "best_inner_ref_mae_deg": 2.3300889153634348,
+      "checkpoint": "local/hail_pilot_v1/runs/hail_g/best.pt",
+      "checkpoint_sha256": "a2a1cec57e7b060e1bc6abcc6d6d53b94a23c8c2b3ce4bc42c1d0b5728afe19c",
+      "gpu_index": 2,
+      "gpu_uuid": "GPU-f039d5f5-2b85-1055-5c5f-6683dca06d0d",
+      "reused": true
+    },
+    "2": {
+      "inner_val_fold": 3,
+      "train_folds": [0, 1, 4],
+      "train_n": 373,
+      "inner_n": 124,
+      "epochs_run": 28,
+      "best_epoch": 18,
+      "best_inner_ref_mae_deg": 2.4267527956155037,
+      "checkpoint": "local/hail_g_fivefold_v1/runs/fold_2/hail_g/best.pt",
+      "checkpoint_sha256": "5acedb7b6573466ec7a20443a50584ba0dc8e5ba09f5d6c2f9a04ddeaef42a0d",
+      "gpu_index": 2,
+      "gpu_uuid": "GPU-f039d5f5-2b85-1055-5c5f-6683dca06d0d",
+      "log": "local/hail_g_fivefold_v1/logs/fold_2.log"
+    },
+    "3": {
+      "inner_val_fold": 4,
+      "train_folds": [0, 1, 2],
+      "train_n": 373,
+      "inner_n": 124,
+      "epochs_run": 19,
+      "best_epoch": 9,
+      "best_inner_ref_mae_deg": 2.440101999909647,
+      "checkpoint": "local/hail_g_fivefold_v1/runs/fold_3/hail_g/best.pt",
+      "checkpoint_sha256": "6d66c5d1342b4da8dc82b3f209531af88930ff7cb79f8dfd50fd077cb0751cfa",
+      "gpu_index": 3,
+      "gpu_uuid": "GPU-60319272-1064-9771-9d89-b2a3e7232681",
+      "log": "local/hail_g_fivefold_v1/logs/fold_3.log"
+    },
+    "4": {
+      "inner_val_fold": 0,
+      "train_folds": [1, 2, 3],
+      "train_n": 372,
+      "inner_n": 125,
+      "epochs_run": 42,
+      "best_epoch": 32,
+      "best_inner_ref_mae_deg": 1.9877836172580718,
+      "checkpoint": "local/hail_g_fivefold_v1/runs/fold_4/hail_g/best.pt",
+      "checkpoint_sha256": "7cd6472d59eeda6130ec035b8fdc2a917f4a4c39c91f8600ef61f771bfd6a35c",
+      "gpu_index": 3,
+      "gpu_uuid": "GPU-60319272-1064-9771-9d89-b2a3e7232681",
+      "log": "local/hail_g_fivefold_v1/logs/fold_4.log"
+    }
+  },
+  "oof_audit": {
+    "n_rows": 621,
+    "n_unique_uids": 621,
+    "each_uid_once": true,
+    "fold_counts": {"0": 125, "1": 124, "2": 124, "3": 124, "4": 124},
+    "formal_uid_set_match": true,
+    "fold_assignment_match": true,
+    "external_cohorts_accessed": false,
+    "train_inner_outer_overlap": false,
+    "hull_invalid_n": 0,
+    "fallback_n": 0,
+    "valid_token_count": {"7": 621}
+  },
+  "evaluation": {
+    "summary": "local/hail_g_fivefold_v1/evaluation/summary.json",
+    "oof_case_level": "local/hail_g_fivefold_v1/evaluation/oof_case_level.csv",
+    "fold_summary": "local/hail_g_fivefold_v1/evaluation/fold_summary.csv",
+    "paired_bootstrap": "local/hail_g_fivefold_v1/evaluation/paired_bootstrap.csv",
+    "reference": {
+      "hull": {"n_valid": 621, "mae_deg": 2.26771286428883, "medae_deg": 1.6969377666973884, "p95_deg": 5.571155979140897, "gt10_n": 6, "gt20_n": 1},
+      "hail_g": {"n_valid": 621, "mae_deg": 2.235292016656116, "medae_deg": 1.6840993764974144, "p95_deg": 5.587813961516147, "gt10_n": 6, "gt20_n": 1},
+      "paired_hail_g_minus_hull": {"delta_deg": -0.03242084763271427, "ci95_low_deg": -0.06498119156954153, "ci95_high_deg": 0.00043409327274230376, "improved_n": 332, "worsened_n": 289, "improved_fold_count": 5}
+    },
+    "card": {
+      "frozen_sel_l_card": {"n_valid": 616, "mae_deg": 2.4183403949419358},
+      "SkeletonMid": {"n_valid": 621, "mae_deg": 2.7825319380737485},
+      "MidpointTLS": {"n_valid": 615, "mae_deg": 2.572820453670213}
+    },
+    "full_angle": {
+      "frozen_sel_l_card": {"n_valid": 616, "hull_mae_deg": 2.765941443295335, "hail_g_mae_deg": 2.760961631387982, "delta_deg": -0.0049798119073529365, "ci95_low_deg": -0.03816740350922904, "ci95_high_deg": 0.02836346691169373, "improved_n": 320, "worsened_n": 296, "gt10_hull_n": 16, "gt10_hail_g_n": 19, "gt20_hull_n": 3, "gt20_hail_g_n": 3},
+      "SkeletonMid": {"n_valid": 621, "hull_mae_deg": 2.9826242361695705, "hail_g_mae_deg": 2.9780628411162473, "delta_deg": -0.004561395053323396, "ci95_low_deg": -0.03708938070350166, "ci95_high_deg": 0.02778296971390896, "improved_n": 319, "worsened_n": 302, "gt10_hull_n": 20, "gt10_hail_g_n": 21, "gt20_hull_n": 6, "gt20_hail_g_n": 6},
+      "MidpointTLS": {"n_valid": 615, "hull_mae_deg": 2.9177346094004064, "hail_g_mae_deg": 2.9225447015343207, "delta_deg": 0.004810092133914627, "ci95_low_deg": -0.028897623798985084, "ci95_high_deg": 0.0368852342259641, "improved_n": 314, "worsened_n": 301, "gt10_hull_n": 20, "gt10_hail_g_n": 20, "gt20_hull_n": 5, "gt20_hail_g_n": 4}
+    },
+    "correction_analysis": {
+      "signed_correction_mean_deg": 0.40404244880580603,
+      "signed_correction_median_deg": 0.45201978559902045,
+      "signed_correction_max_deg": 0.5648570015159464,
+      "positive_correction_n": 621,
+      "corr_abs_correction_vs_improvement": 0.05408129938620167,
+      "mean_window_weights": [0.14295813107483132, 0.14295990586846521, 0.14265428770999344, 0.14265377660761994, 0.1430008761667167, 0.14300390082296172, 0.14276913218277967]
+    },
+    "comparisons": {
+      "hull_same_anchor": {"reference_delta_deg": -0.03242084763271427, "reference_ci95": [-0.06498119156954153, 0.00043409327274230376], "full_delta_deg": -0.0049798119073529365, "full_ci95": [-0.03816740350922904, 0.02836346691169373]},
+      "hail_fold1_only": {"n": 124, "hail_ref_mae_deg": 1.9599110874308447, "hail_g_ref_mae_deg": 1.9570813549974024, "hail_g_minus_hail_delta_deg": -0.0028297324334421465, "ci95": [-0.0065034394302675765, 0.0008340557256052571], "full_hail_mae_deg": 2.8128069309931587, "full_hail_g_mae_deg": 2.813610670646154, "full_delta_deg": 0.0008037396529950606, "full_ci95": [-0.00291213504971384, 0.004501912345882922], "fivefold_available": false},
+      "project_formal_sel_l": {"reference_mae_deg": 2.5686086246676916, "full_mae_deg": 2.939228298809807, "reference_delta_deg": -0.3333166080115757, "reference_ci95": [-0.46912460886418916, -0.20979302716829315], "full_delta_deg": -0.17826666742182545, "full_ci95": [-0.27834171567645827, -0.08032142313511859], "note": "method-level comparison; Reference anchor differs from Hull"},
+      "b0_geometry": {"reference_mae_deg": 2.5242017807577874, "reference_delta_deg": -0.28890976410167174, "reference_ci95": [-0.389039043503346, -0.1870078980812998]}
+    }
+  },
+  "gate": {
+    "verdict": "NO-GO_STOP",
+    "go": false,
+    "reference_overall_pass": false,
+    "reference_fold_direction_pass": true,
+    "full_primary_pass": false,
+    "full_skeleton_mid_pass": false,
+    "full_midpoint_tls_pass": true,
+    "reason": "Reference overall CI upper bound is +0.0004 deg (>0), and primary/Skeleton-mid Full Angle severe error counts increased; no stable Full Angle benefit."
+  },
+  "gpu_execution": {
+    "declared_gpus": [1, 2],
+    "observed_gpus": [2, 3],
+    "deviation": "GPU 1 was occupied by another nnUNet task during recovery; no process was interrupted or preempted. Completed artifacts were preserved without retraining."
+  },
+  "external_853_accessed": false,
+  "tests": {
+    "hail_cpu_tests": "13/13 PASS",
+    "oof_coverage": "621/621 unique",
+    "checkpoint_hashes": "PASS",
+    "axis_crosschecks": "PASS"
+  }
+}
