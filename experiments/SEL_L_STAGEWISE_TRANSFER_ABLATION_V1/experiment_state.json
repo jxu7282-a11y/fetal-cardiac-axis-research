@@ -2,28 +2,22 @@
   "experiment_id": "SEL_L_STAGEWISE_TRANSFER_ABLATION_V1",
   "version": "v1",
   "updated": "2026-12-30",
-  "current_phase": "STAGE1_AND_STAGE2_RUNNING_USER_OVERRIDE",
+  "current_phase": "FOLD1_GATE_NO_GO_STOPPED",
   "gpu_training_started": true,
-  "active_gpu_allocation": {
-    "4": [
-      "W010_S02",
-      "W010_S37"
-    ],
-    "5": [
-      "W010_S07",
-      "W000_S02"
-    ],
-    "6": [
-      "W005_S02"
-    ],
-    "7": [
-      "W020_S02"
-    ]
+  "gpu_training_active": false,
+  "active_gpu_allocation": {},
+  "next_wave_policy": {
+    "trigger": "No next training wave is currently authorized because the Fold-1 gate did not meet the pre-registered viability threshold",
+    "selection": "Any five-fold or extra-arm expansion requires an explicit user override naming the candidates; never start SideHead without a new scientific hypothesis",
+    "max_distinct_physical_gpus": 4,
+    "max_experiments_per_gpu": 1,
+    "one_experiment_per_gpu": true,
+    "do_not_add_runs_to_fill_gpus": true
   },
   "stages": {
     "stage1_stagewise": {
       "priority": 1,
-      "status": "RUNNING",
+      "status": "COMPLETED_FOLD1_NO_GO_FOR_EXPANSION",
       "fold": 1,
       "arms": [
         "W010_S02",
@@ -36,7 +30,9 @@
         "side_weight": 0.1,
         "checkpoint_sha256": "a5cf00307d36d95aae47e5b68131172ee7aeb5d6de98a40316bc420146c35d56"
       },
-      "gpu_launch_authorized": true,
+      "gpu_launch_authorized": false,
+      "fold1_completed": true,
+      "next_wave_authorized": false,
       "launch_script": "experiments/SEL_L_STAGEWISE_TRANSFER_ABLATION_V1/run_stage1_fold1.sh",
       "launch_decision": {
         "single_gpu_three_way_finish_before_0900": false,
@@ -60,7 +56,7 @@
           "estimated_finish_first_epoch": "2026-12-30T09:56:00+08:00",
           "log": "local/sel_l_stagewise_transfer_ablation_v1/stage1_logs/W010_S02.log",
           "checkpoint_dir": "local/sel_l_stagewise_transfer_ablation_v1/results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SEL_Abl_W010_S02__nnUNetPlans__2d/fold_1",
-          "status": "RUNNING"
+          "status": "COMPLETED"
         },
         {
           "arm_id": "W010_S37",
@@ -73,7 +69,7 @@
           "estimated_finish_first_epoch": "2026-12-30T10:03:00+08:00",
           "log": "local/sel_l_stagewise_transfer_ablation_v1/stage1_logs/W010_S37.log",
           "checkpoint_dir": "local/sel_l_stagewise_transfer_ablation_v1/results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SEL_Abl_W010_S37__nnUNetPlans__2d/fold_1",
-          "status": "RUNNING"
+          "status": "COMPLETED"
         },
         {
           "arm_id": "W010_S07",
@@ -86,7 +82,7 @@
           "estimated_finish_first_epoch": "2026-12-30T09:08:00+08:00",
           "log": "local/sel_l_stagewise_transfer_ablation_v1/stage1_logs/W010_S07.log",
           "checkpoint_dir": "local/sel_l_stagewise_transfer_ablation_v1/results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SEL_Abl_W010_S07__nnUNetPlans__2d/fold_1",
-          "status": "RUNNING"
+          "status": "COMPLETED"
         }
       ],
       "evaluation_endpoints": [
@@ -99,7 +95,7 @@
     },
     "stage2_sideloss": {
       "priority": 2,
-      "status": "RUNNING_BY_USER_OVERRIDE",
+      "status": "COMPLETED_FOLD1_NO_CREDIBLE_DOSE_TREND",
       "fold": 1,
       "fixed_stage_range": [
         0,
@@ -120,7 +116,9 @@
       ],
       "early_side_loss": false,
       "side_head_transfer": false,
-      "gpu_launch_authorized": true,
+      "gpu_launch_authorized": false,
+      "fold1_completed": true,
+      "next_wave_authorized": false,
       "gate_override": "At 2026-12-30 03:08 the user explicitly instructed filling the remaining GPU-5 slot and idle GPUs 6-7 while Stage 1 is still running. SideHead remains closed.",
       "launch_script": "experiments/SEL_L_STAGEWISE_TRANSFER_ABLATION_V1/run_stage2_fold1.sh",
       "launch_records": [
@@ -133,7 +131,7 @@
           "start_time": "2026-12-30T03:12:31+08:00",
           "log": "local/sel_l_stagewise_transfer_ablation_v1/stage2_logs/W000_S02.log",
           "checkpoint_dir": "local/sel_l_stagewise_transfer_ablation_v1/results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SEL_Abl_W000_S02__nnUNetPlans__2d/fold_1",
-          "status": "RUNNING"
+          "status": "COMPLETED"
         },
         {
           "arm_id": "W005_S02",
@@ -144,7 +142,7 @@
           "start_time": "2026-12-30T03:08:16+08:00",
           "log": "local/sel_l_stagewise_transfer_ablation_v1/stage2_logs/W005_S02.log",
           "checkpoint_dir": "local/sel_l_stagewise_transfer_ablation_v1/results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SEL_Abl_W005_S02__nnUNetPlans__2d/fold_1",
-          "status": "RUNNING"
+          "status": "COMPLETED"
         },
         {
           "arm_id": "W020_S02",
@@ -155,7 +153,7 @@
           "start_time": "2026-12-30T03:08:17+08:00",
           "log": "local/sel_l_stagewise_transfer_ablation_v1/stage2_logs/W020_S02.log",
           "checkpoint_dir": "local/sel_l_stagewise_transfer_ablation_v1/results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_SEL_Abl_W020_S02__nnUNetPlans__2d/fold_1",
-          "status": "RUNNING"
+          "status": "COMPLETED"
         }
       ],
       "historical_reference": "C-3d Fold 0 used full-Encoder transfer and the older fixed-OBB evaluation protocol; reuse as history only and do not rerun."
@@ -170,6 +168,21 @@
       ],
       "new_training_authorized": false,
       "reopen_condition": "Requires positive Stage-1 and Stage-2 evidence plus a scientific hypothesis distinct from historical A/B/C."
+    }
+  },
+  "fold1_evaluation": {
+    "status": "COMPLETE",
+    "n_cases": 124,
+    "summary_file": "local/sel_l_stagewise_transfer_ablation_v1/evaluation_fold1/summary.json",
+    "case_level_file": "local/sel_l_stagewise_transfer_ablation_v1/evaluation_fold1/case_level.csv",
+    "paired_bootstrap_file": "local/sel_l_stagewise_transfer_ablation_v1/evaluation_fold1/paired_bootstrap.csv",
+    "gate": {
+      "stage1_stage0_2_selection_supported": false,
+      "stage1_decision": "NO-GO for Stage 0-1/Stage-2 subdivision and five-fold expansion at this stage",
+      "stage2_credible_dose_trend": false,
+      "stage2_decision": "NO-GO for lambda expansion",
+      "stage3_status": "CLOSED_HISTORICAL_NO_GO",
+      "note": "Individual nominal signals in W010_S07 and W020_S02 did not survive BH correction and were not supported by dose-response or stable cross-postprocessing evidence."
     }
   },
   "cpu_preflight": {
@@ -193,8 +206,9 @@
   },
   "gpu_scheduling_rules": {
     "max_distinct_physical_gpus": 4,
-    "max_experiments_per_idle_gpu": 2,
-    "max_experiments_per_nonidle_gpu": 1,
+    "current_wave_max_experiments_per_gpu": 2,
+    "subsequent_wave_max_experiments_per_gpu": 1,
+    "subsequent_wave_one_experiment_per_gpu": true,
     "external_cohorts_sealed": true,
     "recheck_before_launch": [
       "nvidia-smi",

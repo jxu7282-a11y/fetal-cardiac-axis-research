@@ -2,7 +2,7 @@
 
 **日期：** 2026-12-30
 
-**状态：** Stage 1 与 Stage 2 共 6 臂正在运行（GPU 4–7）；Stage 3 维持历史 NO-GO
+**状态：** Fold 1 六臂训练与统一评价完成；预注册门控 NO-GO，未启动下一批训练；Stage 3 维持历史 NO-GO
 
 **主代码目录：** `experiments/SEL_L_STAGEWISE_TRANSFER_ABLATION_V1/`
 
@@ -68,15 +68,16 @@
 
 所有新臂共同配置：E0-R 初始化快照（文件 SHA256 `e479c9cf...2f72`，content SHA256 `605f4127...90a4`）、早孕 PlainConvUNet 7 类、Decoder/分割头与 E0-R 逐张量一致、seed 42 / batch seed 1042、300 Epoch、SGD lr 0.01、PolyLR、batch 5、patch 768×768、相同增强与确定性开关。
 
-### 3.1 第一优先级：Stage-wise Transfer（当前唯一准备启动）
+### 3.1 第一优先级：Stage-wise Transfer（Fold 1 已完成）
 
 - 只开展 `W010_S02`、`W010_S37`、`W010_S07` 三臂。
 - 复用既有 E0-R Fold 1 对照，不重复训练。
 - 固定中孕源 W010、早孕 E0-R 初始化、训练配置与 seed。
 - 完成后评价 Card、ID4/ID5、Reference 与 Full Angle；只有结果支持 Stage 0–2 的选择性迁移，才考虑细分 Stage 0–1 与 Stage 2，不预先增加实验。
 - 当前运行分配：GPU 4 并行 `W010_S02`、`W010_S37`；GPU 5 运行 `W010_S07`，总物理 GPU 数 2。首 epoch 耗时 `78.16–89.03 s`，预计完成时间为 `09:08–10:03`，无法在 09:00 前完成，因此未采用单卡三并发。
+- Fold 1 结果不支持 Stage 0–2 的选择性迁移，因此未细分 Stage 0–1/Stage 2，也未启动五折扩展。
 
-### 3.2 第二优先级：SideLoss Ablation（用户明确解锁，运行中）
+### 3.2 第二优先级：SideLoss Ablation（Fold 1 已完成）
 
 - 固定 Stage 0–2，使用同源 W000/W005/W010/W020。
 - 复用 Stage 1 的 `W010_S02`，因此仅新增 `W000_S02`、`W005_S02`、`W020_S02` 三个训练实验。
@@ -84,6 +85,7 @@
 - 历史 C-3d Fold 0 直接复用但不重复训练；其全 Encoder 迁移和旧固定 OBB/2,000 次 Bootstrap 评价协议与本轮不同。
 - 若四组无可信剂量趋势，不继续增加 λ 搜索。
 - 用户于 `2026-12-30 03:08` 明确要求在 Stage 1 运行期间填充 GPU 5 剩余槽位及空闲 GPU 6–7，因此 Stage 2 提前启动；两轴仍分别分析，不混为 Stage × λ 全因子。
+- Fold 1 未观察到可信 λ 剂量趋势，因此不扩大 λ 搜索，也不启动五折扩展。
 
 ### 3.3 第三优先级：SideHead（历史 NO-GO，当前不启动）
 
@@ -94,14 +96,14 @@
 
 | 实验臂 | 中孕源 | λ | 迁移 Stage | 参数占比（Encoder / 整网） | 门控状态 |
 |---|---|---:|---|---:|---|
-| W010_S02 | W010 | 0.10 | 0–2 | 1.525% / 0.621% | 运行中；Stage 1/2 共享 |
-| W010_S37 | W010 | 0.10 | 3–7 | 98.475% / 40.128% | 运行中 |
-| W010_S07 | W010 | 0.10 | 0–7 | 100.000% / 40.749% | 运行中 |
-| W000_S02 | W000 | 0.00 | 0–2 | 1.525% / 0.621% | 运行中（用户解锁） |
-| W005_S02 | W005 | 0.05 | 0–2 | 1.525% / 0.621% | 运行中（用户解锁） |
-| W020_S02 | W020 | 0.20 | 0–2 | 1.525% / 0.621% | 运行中（用户解锁） |
+| W010_S02 | W010 | 0.10 | 0–2 | 1.525% / 0.621% | Fold 1 完成；Stage 1/2 共享 |
+| W010_S37 | W010 | 0.10 | 3–7 | 98.475% / 40.128% | Fold 1 完成 |
+| W010_S07 | W010 | 0.10 | 0–7 | 100.000% / 40.749% | Fold 1 完成 |
+| W000_S02 | W000 | 0.00 | 0–2 | 1.525% / 0.621% | Fold 1 完成 |
+| W005_S02 | W005 | 0.05 | 0–2 | 1.525% / 0.621% | Fold 1 完成 |
+| W020_S02 | W020 | 0.20 | 0–2 | 1.525% / 0.621% | Fold 1 完成 |
 
-不做 Stage × λ 全因子；Stage 2 已由用户明确解锁，SideHead 仍不得启动。
+不做 Stage × λ 全因子；SideHead 仍不得启动。
 
 ---
 
@@ -130,26 +132,55 @@ Stage 1 三臂定向复核：`local/sel_l_stagewise_transfer_ablation_v1/cpu_pre
 
 ---
 
-## 5. GO/NO-GO 门控、正式评价与资源规则
+## 5. Fold 1 统一评价结果
 
-1. **Stage 1 门控：** 仅 `W010_S02/W010_S37/W010_S07` 三臂训练；使用 `checkpoint_best.pth + --disable_tta`，评价 Card、ID4/ID5、Reference、Full Angle 及有效 N。只有结果支持选择性 Stage 0–2 迁移后，才决定是否细分 Stage 0–1 与 Stage 2。
-2. **Stage 2 门控：** 原计划在 Stage 1 完成后启动；用户明确要求在运行期间填充 GPU 5/6/7，现已提前启动。固定 Stage 0–2，复用 `W010_S02`，新增 W000/W005/W020 三臂；无可信剂量趋势则停止，不扩大 λ 搜索。
-3. **Stage 3 门控：** 历史 SideHead A/B/C 为 NO-GO，当前关闭；无全新科学假设不重开。
-4. **正式评价：** 最终候选必须完成 Retrospective 五折 OOF，然后在冻结后完成 External Multicenter 442、Prospective 411、External 853；Card 评价 Skeleton-mid/Midpoint-TLS，Reference 评价 B0/Hull，报告四种 Full Angle 组合，并与 D7/D8/D9 及 high_consensus 比较。External 不参与筛选、调参或训练轮次选择。
-5. **统计：** UID 配对 Bootstrap 10,000 次、seed 42、95% CI、原始 p、BH 校正及改善/恶化/持平病例数。
-6. **GPU 规则：** 最多四张物理 GPU；空闲 GPU 每张最多两个本轮实验，非空闲 GPU 每张最多一个；优先低利用率且显存充足的 GPU；启动前重新检查 `nvidia-smi`、UUID、显存、利用率、进程、CPU/IO 与磁盘。不得干扰其他会话。
+六个新臂均完成 300 Epoch、exit 0，`checkpoint_best` 对应 Epoch 300；评价使用 124 例 Fold 1、`checkpoint_best + --disable_tta`，全部病例有效。表中为 MAE（度），ID4/ID5 为 Dice。
+
+| 模型 | Card OBB | Card Skel | Card TLS | Ref B0 | Ref Hull | Full Skel+B0 | Full Skel+Hull | Full TLS+B0 | Full TLS+Hull | ID4 | ID5 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| E0-R | 3.176 | 3.349 | 2.513 | 2.445 | 2.057 | 3.402 | 3.241 | 3.193 | 3.035 | 0.9621 | 0.9628 |
+| SEL-L legacy | 3.587 | 3.145 | 2.662 | 2.371 | 2.016 | 3.044 | 2.932 | 3.263 | 3.110 | 0.9601 | 0.9597 |
+| W010_S02 | 3.392 | 3.376 | 2.648 | 2.376 | 2.004 | 3.466 | 3.316 | 3.108 | 3.034 | 0.9643 | 0.9612 |
+| W010_S37 | 3.367 | 3.659 | 2.467 | 2.329 | 1.972 | 3.395 | 3.253 | 2.967 | 2.849 | 0.9641 | 0.9630 |
+| W010_S07 | 3.136 | 3.298 | 2.313 | 2.303 | 1.958 | 3.220 | 3.035 | 2.821 | 2.713 | 0.9662 | 0.9613 |
+| W000_S02 | 3.296 | 3.118 | 2.428 | 2.373 | 2.064 | 3.133 | 2.998 | 2.935 | 2.806 | 0.9641 | 0.9624 |
+| W005_S02 | 3.301 | 2.838 | 2.796 | 2.303 | 1.976 | 3.201 | 3.016 | 3.106 | 2.978 | 0.9624 | 0.9609 |
+| W020_S02 | 3.598 | 2.355 | 2.426 | 2.283 | 1.994 | 2.763 | 2.668 | 2.869 | 2.737 | 0.9617 | 0.9628 |
+
+### 5.1 Stage-wise 门控结果
+
+- `W010_S02 − E0-R`：Card/Reference/Full 差异均不显著；Full Skel+B0 `+0.064°` CI `[-0.249,+0.418]`，Full TLS+B0 `-0.085°` CI `[-0.420,+0.219]`。不支持 Stage 0–2 优于早孕基线。
+- `W010_S37 − W010_S02`：Full Skel+B0 `-0.071°` CI `[-0.446,+0.361]`，Full TLS+B0 `-0.142°` CI `[-0.395,+0.107]`，均跨 0。
+- `W010_S07 − W010_S02`：Full TLS+Hull `-0.321°` CI `[-0.669,-0.022]`，原始 `p=0.037`，但 BH `q=0.295`；Skeleton 组合 CI 跨 0。
+- `W010_S07 − E0-R`：Full TLS+B0 `-0.372°` CI `[-0.722,-0.065]`，原始 `p=0.016`、BH `q=0.263`；Full TLS+Hull `-0.322°`，原始 `p=0.041`、`q=0.295`；Full Skeleton 与 Card 未显示一致优势。
+
+**判定：** 未支持 Stage 0–2 的选择性迁移，不启动 Stage 0–1/Stage 2 细分，不进入五折扩展。全 Encoder 的 Midpoint-TLS 信号仅为未通过 BH 的探索性观察。
+
+### 5.2 SideLoss 门控结果
+
+- 四组相对 `W000_S02` 无单调剂量趋势。`W020_S02 − W000_S02` 的 Full TLS+B0 为 `-0.066°` CI `[-0.263,+0.127]`，Full Skel+B0 为 `-0.371°` CI `[-0.971,+0.054]`，均跨 0。
+- `W010_S02 − W005_S02` 的 Skeleton Card 反而恶化 `+0.538°` CI `[+0.025,+1.268]`，原始 `p=0.031`、BH `q=0.763`。
+- `W020_S02 − E0-R` 虽有 Full TLS 名义改善（原始 `p=0.0068`），但相对 `W000_S02` 无显著差异；Skeleton Card 均值改善由单个极端病例驱动（均值 `-0.995°`、配对中位数仅 `-0.078°`），OBB Card 反而 `+0.421°`。
+
+**判定：** 无可信 SideLoss 剂量趋势，停止 λ 搜索与五折扩展。
 
 ---
 
-## 6. 当前状态
+## 6. 正式评价与资源规则（后续若获明确覆盖授权）
+
+1. **当前门控状态：** Stage 1 为 `NO-GO for expansion`，Stage 2 为 `NO-GO for lambda expansion`，Stage 3 SideHead 为 `CLOSED_HISTORICAL_NO_GO`；没有启动下一批训练。
+2. **正式评价：** 若用户明确覆盖门控并指定五折候选，仍必须完成 Retrospective 五折 OOF，然后冻结候选并完成 External Multicenter 442、Prospective 411、External 853；Card 评价 Skeleton-mid/Midpoint-TLS，Reference 评价 B0/Hull，报告四种 Full Angle 组合，并与 D7/D8/D9 及 high_consensus 比较。External 不参与筛选、调参或训练轮次选择。
+3. **统计：** UID 配对 Bootstrap 10,000 次、seed 42、95% CI、原始 p、BH 校正及改善/恶化/持平病例数。
+4. **GPU 规则：** 当前六臂已结束，GPU 4–7 已释放。后续任何新一批训练严格执行最多四张物理 GPU、每张 GPU 只运行一个本轮实验；不为占满 GPU 而增加实验。
+
+---
+
+## 7. 当前状态
 
 - Phase 0 只读审计：完成。
 - Phase 1 分阶段门控配置：完成；Stage 1 启动脚本：`experiments/SEL_L_STAGEWISE_TRANSFER_ABLATION_V1/run_stage1_fold1.sh`。
 - Phase 2 CPU 预检：完整六臂 PASS；Stage 1 三臂定向复核 PASS。
 - 实验状态文件：`experiments/SEL_L_STAGEWISE_TRANSFER_ABLATION_V1/experiment_state.json`。
-- GPU 训练：**Stage 1 + Stage 2 运行中**，共 6 臂、4 张物理 GPU：
-  - GPU 4：`W010_S02`（PID 2230764）、`W010_S37`（PID 2230768）；
-  - GPU 5：`W010_S07`（PID 2230766）、`W000_S02`（PID 2403299）；
-  - GPU 6：`W005_S02`（PID 2392185）；
-  - GPU 7：`W020_S02`（PID 2392183）。
-- 所有六臂均已通过权重初始化并进入 Epoch 0 之后的训练；SideHead 仍为 `CLOSED_HISTORICAL_NO_GO`。
+- GPU 训练：**六臂均已完成 300 Epoch、exit 0**；`W010_S02/W010_S37/W010_S07/W000_S02/W005_S02/W020_S02` 的 `checkpoint_best` 与 `checkpoint_final` 齐全，GPU 4–7 已释放。
+- Fold 1 评价：完成。汇总、逐例表与配对统计分别位于 `local/sel_l_stagewise_transfer_ablation_v1/evaluation_fold1/{summary.json,case_level.csv,paired_bootstrap.csv}`。
+- 后续训练：**未启动**。按预注册门控，没有满足扩展条件的候选；SideHead 仍为 `CLOSED_HISTORICAL_NO_GO`。若覆盖该门控扩展五折，需明确指定候选臂。
