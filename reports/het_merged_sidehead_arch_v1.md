@@ -152,3 +152,61 @@ SHA256 `ac4ef2295b38a4e6b1a3a5fd296c0bf6cb81e696b1700e191ebd649ce4ad477b`（已�
 - **当前 GPU 分配（5 个进程，≤2/卡）：** GPU 0：multiscale f0 + f4；GPU 1：multiscale f1（PID 3167913）；GPU 2：multiscale f2（PID 3167915）；GPU 3：multiscale f3（PID 3167894）。
 - 预计 MultiScale 5 折完成：约 18:00（11:29 起，约 6.5 h/折）。
 - **下一步：** 完成后统一五折 OOF 评价（A: baseline 1×1 vs B: spatial vs C: multiscale），按 Card / Reference / Full Angle + 配对 Bootstrap + BH，再做外部评价。
+
+---
+
+## 11. 五折 OOF 评价结果（2027-01-01）
+
+**评价设置：** 621 例 Retrospective，严格五折 OOF（每例仅用其外层折模型）；Spatial/MultiScale 使用 `checkpoint_best.pth` + `--disable_tta` 预测（`scripts/89_predict_het_sidehead_arch_fivefold.sh`）→ 10 个预测目录各 621/621 有效。评价脚本 `scripts/90_eval_het_sidehead_arch_fivefold.py`（复用 `scripts/84` 冻结的指标/Bootstrap/BH 函数）；配对 Bootstrap 10,000、seed 42、UID 配对、共同有效分母、BH q 值。
+
+**四臂：** E0-R（早孕基线）、**SEL-L（主对照，中孕源 `6ef6e640`）**、Spatial SideHead（中孕源 `ac4ef229`）、MultiScale SideHead（中孕源 `d9457ca4`）。Card 方法：OBB / Skeleton-mid / Midpoint-TLS；Reference：B0 / Hull。
+
+### 11.1 主要指标（MAE，单位 °）
+
+| 臂 | Card OBB | Card Skeleton-mid | Card TLS | Ref B0 | Ref Hull | Full Skel+B0 | Full Skel+Hull | Full TLS+B0 | Full TLS+Hull | Dice(mean) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| E0-R | 3.330 | 2.859 | 2.678 | 2.516 | 2.282 | 3.179 | 3.023 | 3.134 | 2.963 | 0.9319 |
+| SEL-L | 3.224 | 2.783 | 2.573 | 2.524 | **2.268** | 3.168 | 2.983 | 3.122 | 2.918 | 0.9320 |
+| Spatial | **3.149** | **2.760** | 2.592 | 2.541 | 2.317 | **3.097** | **2.944** | **3.100** | 2.923 | **0.9321** |
+| MultiScale | 3.277 | 2.910 | **2.536** | 2.681 | 2.328 | 3.280 | 2.983 | 3.130 | 2.922 | 0.9316 |
+
+MedAE/P95/Acc@5/Acc@7/>10° 见 `local/het_merged_sidehead_arch_v1/evaluation_fivefold/summary.json`；三臂有效预测均 621/621（Midpoint-TLS 有效：E0-R 618、SEL-L 615、Spatial 617、MultiScale 615）。
+
+### 11.2 配对比较（Δ = left − right；负数=left 更好；Bootstrap 10,000 / seed 42 / BH）
+
+**主对照：vs SEL-L（621 例）**
+
+| 比较 | 指标 | Δ | 95% CI | p | q(BH) | 改善/恶化 |
+|---|---|---:|---|---:|---:|---|
+| Spatial − SEL-L | Card OBB | −0.076 | [−0.318, +0.112] | 0.525 | 0.840 | 279 / 334 |
+| Spatial − SEL-L | Card Skeleton-mid | −0.023 | [−0.206, +0.216] | 0.782 | 0.840 | 323 / 298 |
+| Spatial − SEL-L | Ref B0 | +0.017 | [−0.055, +0.091] | 0.678 | 0.840 | 328 / 293 |
+| Spatial − SEL-L | Ref Hull | +0.049 | [−0.023, +0.125] | 0.198 | 0.840 | 305 / 316 |
+| Spatial − SEL-L | Full Skel+B0 | −0.071 | [−0.217, +0.073] | 0.320 | 0.840 | 307 / 314 |
+| Spatial − SEL-L | Full Skel+Hull | −0.039 | [−0.182, +0.105] | 0.582 | 0.840 | 301 / 320 |
+| Spatial − SEL-L | Full TLS+Hull | −0.020 | [−0.171, +0.120] | 0.800 | 0.840 | 283 / 330 |
+| Spatial − SEL-L | Dice mean | +0.0001 | [−0.0011, +0.0013] | 0.840 | 0.840 | 290 / 331 |
+| MultiScale − SEL-L | Card OBB | +0.053 | [−0.147, +0.270] | 0.615 | 0.862 | 296 / 318 |
+| MultiScale − SEL-L | Card Skeleton-mid | +0.127 | [−0.218, +0.540] | 0.518 | 0.862 | 328 / 293 |
+| MultiScale − SEL-L | Card TLS | +0.007 | [−0.150, +0.155] | 0.932 | 1.000 | 299 / 315 |
+| MultiScale − SEL-L | Ref B0 | +0.157 | [−0.032, +0.422] | 0.141 | 0.862 | 291 / 330 |
+| MultiScale − SEL-L | Ref Hull | +0.060 | [−0.041, +0.173] | 0.270 | 0.862 | 285 / 336 |
+| MultiScale − SEL-L | Full Skel+Hull | +0.000 | [−0.223, +0.231] | 1.000 | 1.000 | 341 / 280 |
+| MultiScale − SEL-L | Full TLS+Hull | +0.052 | [−0.135, +0.237] | 0.580 | 0.862 | 305 / 309 |
+| MultiScale − SEL-L | Dice mean | −0.0003 | [−0.0011, +0.0005] | 0.427 | 0.862 | 296 / 325 |
+
+**其余对照（关键项）：**
+- Spatial − E0-R：Full Skel+Hull −0.079 [−0.293, +0.125]（q=0.595）；Ref Hull +0.035（q=0.595）——均不显著。
+- MultiScale − E0-R：Full Skel+Hull −0.040 [−0.253, +0.161]（q=0.973）；Ref B0 +0.165（q=0.524）——不显著。
+- Spatial − MultiScale：Full Skel+B0 −0.184 [−0.400, −0.002]，p=0.048，**q=0.336**（未过 BH）；Full Skel+Hull −0.039（q=0.824）；Card Skeleton-mid −0.150（q=0.528）——点估计偏向 Spatial，但校正后不显著。
+- SEL-L − E0-R：全部不显著（q≥0.935）。
+
+### 11.3 结论
+
+1. **两个新 SideHead 架构均未在五折 OOF 上显著优于 SEL-L 对照**（所有主指标 95% CI 跨 0，BH 校正后 q 全部 > 0.8）。
+2. **Spatial SideHead** 点估计方向较好：Card OBB 3.149（vs SEL-L 3.224）、Card Skeleton-mid 2.760（vs 2.783）、Full Skel+B0 3.097（vs 3.168）、Full Skel+Hull 2.944（vs 2.983），但差异均不显著；Reference 略差（Hull 2.317 vs 2.268）。
+3. **MultiScale SideHead** 未显示全面优势：Card TLS 最好（2.536）但 Card Skeleton-mid（2.910）与 Reference B0（2.681）差于 SEL-L；无显著改善。
+4. **Reference 轴**：Hull 相对 B0 的改善在四臂均一致（E0-R −0.234、SEL-L −0.256、Spatial −0.224、MultiScale −0.353，均为点估计改善），但本轮主问题（SideHead 结构）对 Reference 无显著影响。
+5. 结论：**SideHead 结构（Spatial / MultiScale）在当前 621 例五折 OOF 上未能带来统计可靠的早孕测量改善**；Spatial 有弱正向点估计信号，可作为探索性记录，但不支持替换 SEL-L 或宣称新方法有效。
+
+**产物：** `local/het_merged_sidehead_arch_v1/evaluation_fivefold/{case_level.csv, paired_bootstrap.csv, summary.json}`；评估脚本 `scripts/90_eval_het_sidehead_arch_fivefold.py`；预测脚本 `scripts/89_predict_het_sidehead_arch_fivefold.sh`。
