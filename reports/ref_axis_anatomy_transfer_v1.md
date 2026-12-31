@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 范围 | Retrospective 621 例内部 OOF；External 853 未访问 |
-| 当前状态 | **P0–P3 COMPLETE；P1–P3 NO-GO；P4 NOT STARTED** |
+| 当前状态 | **P0–P3 COMPLETE；P1–P3 NO-GO；P4 未启动；后置跨模型解耦预检 exploratory pass** |
 | 代码目录 | `experiments/REF_AXIS_ANATOMY_TRANSFER_V1/` |
 | 状态记录 | `experiments/REF_AXIS_ANATOMY_TRANSFER_V1/experiment_state.json` |
 | P0 聚合结果 | `local/ref_axis_anatomy_transfer_v1/p0_audit_summary.json` |
@@ -240,10 +240,35 @@ weight decay 0.01、batch 16、最多 80 epoch、patience 12、seed 42；按 inn
 - **P3 裁定：NO-GO_STOP。** Adapter 未在 inner 验证超过冻结基座，outer 相对 ACRAN 的改善很小且
   CI 跨 0；不调瓶颈宽度、学习率或训练长度后重试。
 
-## 5. P4：双轴任务解耦协同学习（NOT STARTED）
+## 5. P4 与后置跨模型双轴解耦预检
 
-P1、P2、P3 均未获得明确有效收益，因此按任务规则不启动 P4；未实现或训练任何双轴协同方案。
-External 853 始终未访问，也不建议基于当前内部结果扩展外部评价。
+### 5.1 P4 双轴任务解耦协同学习（NOT STARTED）
+
+P1、P2、P3 均未获得明确有效收益，因此按任务规则不启动 P4 训练式双轴协同方案；未训练任何新
+双轴网络或修改 SEL-L/HET-Merged checkpoint。
+
+### 5.2 现有 OOF 模型的跨模型解耦推理预检（COMPLETE / EXPLORATORY PASS）
+
+在用户允许继续推进后，做一个不训练模型的 CPU-only 后置预检：固定 SEL-L 冻结 Card 轴，
+仅将 Reference 轴来源在 `SEL-L Hull` 与 `HET-Merged Hull` 之间切换，使用完全相同的
+ID6/ID1 最大连通域凸包质心定义。该组合是观察内部结果后提出的 post-hoc exploratory 候选，
+不作为确认性结果，也不访问 External 853。
+
+| 方法（内部 621） | Ref 来源 | Card 来源 | Full 有效 N | Full MAE | MedAE | P95 | >10° | >20° |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| Baseline | SEL-L Hull | SEL-L 冻结 Card | 616/621 | 2.7659° | 2.1334° | 6.9809° | 16 | 3 |
+| **Decoupled** | **HET-Merged Hull** | SEL-L 冻结 Card | 615/621 | **2.6708°** | **2.0943°** | 7.0116° | **15** | 3 |
+
+- 共同 615 例配对：baseline `2.7591°` → decoupled `2.6708°`，`Δ=-0.0883°`，
+  95% CI `[-0.1526°, -0.0243°]`；改善 327 / 恶化 288。
+- 逐折 MAE 差值（Hybrid−Baseline）：Fold 0 `−0.0096°`、Fold 1 `−0.1316°`、Fold 2 `−0.0941°`、
+  Fold 3 `+0.0197°`、Fold 4 `−0.2271°`；4/5 折点估计改善。
+- 有效率 `615/621 = 99.03%`（baseline `616/621 = 99.19%`）；额外 1 例为 HET-Merged ID1/ID6
+  Hull 无效病例。P95 仅增加 `0.0307°`，`>10°` `16→15`、`>20°` `3→3`。
+- 预检 gate：配对改善 CI 上界 `<0`、4/5 折改善、有效率 ≥98%、P95 退化 ≤0.10°、严重误差不增加；
+  全部通过，记录为 **EXPLORATORY_PASS_FOR_PREREGISTERED_EXTERNAL_PLAN**。
+- **边界：** 该结果使用既有 SEL-L 与 HET-Merged OOF 预测，是跨模型 Card/Reference 解耦组合；
+  因属 post-hoc 探索，External 853 仍须在用户明确批准并冻结外部评价方案后才可一次性打开。
 
 ## 6. 当前产物与测试
 
@@ -254,6 +279,8 @@ External 853 始终未访问，也不建议基于当前内部结果扩展外部�
   `local/ref_axis_anatomy_transfer_v1/p2/`，日志在 `local/ref_axis_anatomy_transfer_v1/logs/p2_fold_1.log`。
 - P3 代码：`experiments/REF_AXIS_ANATOMY_TRANSFER_V1/p3_adapter.py`；P3 本地结果在
   `local/ref_axis_anatomy_transfer_v1/p3/`，日志在 `local/ref_axis_anatomy_transfer_v1/logs/p3_fold_1.log`。
-- 单元测试：P0 3/3、P1 3/3、P2 2/2、P3 2/2 通过；P0 全流程 CPU 审计通过并写出聚合 JSON。
+- 后置预检代码：`experiments/REF_AXIS_ANATOMY_TRANSFER_V1/p4_decoupled_preflight.py`；
+  聚合结果：`local/ref_axis_anatomy_transfer_v1/p4_decoupled_preflight_summary.json`。
+- 单元测试：P0 3/3、P1 3/3、P2 2/2、P3 2/2、后置预检 2/2 通过；P0 全流程 CPU 审计通过并写出聚合 JSON。
 - 本地 P0 结果：`local/ref_axis_anatomy_transfer_v1/p0_audit_summary.json`（聚合，无病例级 UID）。
 - 本轮未修改原始数据、GT、Fold、Manifest、SEL-L checkpoint、HET-Merged checkpoint 或 External 853。

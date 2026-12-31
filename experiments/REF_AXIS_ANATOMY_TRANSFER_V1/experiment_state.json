@@ -2,7 +2,7 @@
   "experiment_id": "REF_AXIS_ANATOMY_TRANSFER_V1",
   "version": "v1",
   "updated": "2026-12-31",
-  "status": "COMPLETE_P0_P3_P1_P2_P3_NO_GO_P4_NOT_STARTED",
+  "status": "COMPLETE_P0_P3_P1_P2_P3_NO_GO_P4_PREFLIGHT_EXPLORATORY_PASS",
   "scope": "retrospective_621_internal_oof_only",
   "external_853_accessed": false,
   "p0": {
@@ -383,5 +383,41 @@
   "p4": {
     "status": "NOT_STARTED_NO_PRIOR_GO",
     "reason": "P1, P2 and P3 all returned NO-GO; task rules require a clear benefit from P1-P3 before considering P4 dual-axis decoupled co-learning."
+  },
+  "post_p3_decoupled_preflight": {
+    "status": "COMPLETE_EXPLORATORY_PASS",
+    "implementation": "experiments/REF_AXIS_ANATOMY_TRANSFER_V1/p4_decoupled_preflight.py",
+    "summary": "local/ref_axis_anatomy_transfer_v1/p4_decoupled_preflight_summary.json",
+    "post_hoc": true,
+    "external_cohorts_accessed": false,
+    "candidate": "frozen SEL-L Card axis + HET-Merged Hull Reference axis",
+    "baseline": "frozen SEL-L Card axis + SEL-L Hull Reference axis",
+    "coverage": {
+      "n_cases": 621,
+      "baseline_full_valid_n": 616,
+      "hybrid_full_valid_n": 615,
+      "paired_common_n": 615,
+      "hybrid_valid_rate": 0.9903381642512077,
+      "extra_invalid_n": 1
+    },
+    "result": {
+      "baseline_full_mae_deg": 2.765941443295335,
+      "hybrid_full_mae_deg": 2.6707547581194393,
+      "paired_common_baseline_mae_deg": 2.759100415927022,
+      "paired_delta_deg": -0.08834565780758259,
+      "ci95": [-0.15258830825374167, -0.024318625127984106],
+      "improved_n": 327,
+      "worsened_n": 288,
+      "improved_fold_count": 4,
+      "baseline_p95_deg": 6.980881213184141,
+      "hybrid_p95_deg": 7.011563395970266,
+      "p95_delta_deg": 0.030682182786125445,
+      "baseline_gt10_n": 16,
+      "hybrid_gt10_n": 15,
+      "baseline_gt20_n": 3,
+      "hybrid_gt20_n": 3
+    },
+    "gate_verdict": "EXPLORATORY_PASS_FOR_PREREGISTERED_EXTERNAL_PLAN",
+    "limit": "Post-hoc internal result; External 853 remains sealed until explicit user approval of a frozen external evaluation plan."
   }
 }
