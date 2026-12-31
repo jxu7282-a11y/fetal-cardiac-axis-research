@@ -1,0 +1,109 @@
+{
+  "experiment_id": "REF_AXIS_ANATOMY_TRANSFER_V1",
+  "version": "v1",
+  "updated": "2026-12-31",
+  "status": "P0_COMPLETE_P1_FROZEN_NOT_STARTED",
+  "scope": "retrospective_621_internal_oof_only",
+  "external_853_accessed": false,
+  "p0": {
+    "status": "COMPLETE_CONDITIONAL_GO",
+    "verdict": "CONDITIONAL_GO_TO_P1_SINGLE_FOLD_PILOT",
+    "audit_script": "experiments/REF_AXIS_ANATOMY_TRANSFER_V1/p0_audit.py",
+    "audit_summary": "local/ref_axis_anatomy_transfer_v1/p0_audit_summary.json",
+    "checkpoint_sha256": {
+      "het_merged_mid": "6ef6e64089a8575a05625623a685c021709730b349e898e1d04a6e8ea01edeb6",
+      "het_merged_early_fold0": "dfca8dcc9d72a51eac2373641bdb89e0ff95498c8eddfb317d0475fffddcb36f",
+      "sel_l_fold0": "f59b834a6cc7618b4d88d2ddc09a74d4c18091835802d87a4ba45430ba172324"
+    },
+    "same_anchor_hull_reference": {
+      "n_pairs": 620,
+      "het_merged_mae_deg": 2.2112267219190063,
+      "sel_l_paired_mae_deg": 2.2642726670247595,
+      "delta_het_minus_sel_deg": -0.0530459451057532,
+      "ci95": [-0.1152813985715338, 0.007691957209139987],
+      "improved_n": 319,
+      "worsened_n": 301,
+      "improved_fold_count": 4
+    },
+    "anatomy_dice_delta_het_minus_sel": {
+      "id1": 0.00327,
+      "id6": 0.000819,
+      "id4": 0.002165,
+      "id5": 0.000873
+    },
+    "shared_layer_evidence": {
+      "teacher_layer": "encoder.stages.2",
+      "channels": 128,
+      "mid_to_het_cosine_mean": 0.736678957939148,
+      "het_to_sel_cosine_mean": 0.6465306162834168,
+      "het_to_sel_spatial_cka_mean_8case": 0.9665,
+      "stage3_to_7_het_to_sel_weight_cosine_range": [0.1548, 0.2229]
+    },
+    "excluded_layers": [
+      "mid/early decoder",
+      "segmentation heads",
+      "mid side membership head",
+      "encoder stages 3-7",
+      "Card-axis output or Card labels as Reference supervision"
+    ]
+  },
+  "p1": {
+    "status": "FROZEN_NOT_STARTED",
+    "hypothesis": "HET-Merged early encoder stage-2 point relations carry shared anatomical structure useful for early Reference Axis beyond SEL-L decoder features, without altering Card.",
+    "data": {
+      "cohort": "retrospective_621",
+      "outer_fold": 1,
+      "inner_val_fold": 2,
+      "train_folds": [0, 3, 4],
+      "feature_cache": "local/sel_l_reference_round_v1/features_v1",
+      "teacher_checkpoint_pattern": "local/het_psm_merged/early_finetune/results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_HETPSMEarly__nnUNetPlans__2d/fold_{fold}/checkpoint_best.pth",
+      "frozen_oof_note": "Student and teacher features use the case's own outer-fold checkpoint; base models saw other folds, including outer Fold 1 for non-Fold-1 cases. Retained as the documented frozen-OOF stacking limitation."
+    },
+    "teacher": {
+      "network": "frozen HET-Merged early PlainConvUNet",
+      "layer": "encoder.stages.2 only",
+      "channels": 128,
+      "sampling": "same cached 64 ID1 + 64 ID6 coordinates as SEL-L student",
+      "forbidden": ["decoder", "segmentation heads", "side_head", "encoder stages 3-7"]
+    },
+    "student": {
+      "network": "ACRAN v1.1 correspondence head on frozen SEL-L decoder stages 3-5 (448-d)",
+      "relation_projections": "two 448->128->128 GELU MLPs, one per structure",
+      "d_model": 128,
+      "heads": 4,
+      "layers": 2,
+      "dropout": 0.1
+    },
+    "loss": {
+      "axis": "axial_vector_loss(pred_vector, manual_ref_axis)",
+      "relation": "masked MSE between student and teacher cosine Gram matrices over valid ID1 points and valid ID6 points; mean of the two structures",
+      "relation_weight": 0.1,
+      "total": "axis + 0.1 * relation"
+    },
+    "training": {
+      "optimizer": "AdamW",
+      "lr": 0.001,
+      "weight_decay": 0.01,
+      "batch_size": 16,
+      "max_epochs": 80,
+      "patience": 12,
+      "seed": 42,
+      "selection_metric": "inner Fold 2 Reference MAE only",
+      "outer_evaluation": "Fold 1 evaluated once after checkpoint selection"
+    },
+    "evaluation": {
+      "reference": ["MAE", "MedAE", "P95", ">5", ">10", ">20", "valid_rate", "paired_delta_CI", "improved_worsened"],
+      "card_full": ["Card axes unchanged", "Full Angle MAE/MedAE/P95/>10/>20/valid_rate"],
+      "baselines": ["SEL-L+B0", "ACRAN v1.1 Fold 1", "Hull Fold 1"]
+    },
+    "go_rule": {
+      "reference_vs_acran_delta_max_deg": -0.05,
+      "reference_vs_acran_ci95_upper_lt_deg": 0.0,
+      "reference_vs_sel_l_b0_delta_max_deg": -0.10,
+      "reference_vs_sel_l_b0_ci95_upper_lt_deg": 0.0,
+      "full_vs_sel_l_b0_ci95_upper_lt_deg": 0.05,
+      "severe_error_counts_not_increased": true,
+      "card_branch_unchanged": true
+    }
+  }
+}
