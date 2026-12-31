@@ -210,3 +210,79 @@ MedAE/P95/Acc@5/Acc@7/>10° 见 `local/het_merged_sidehead_arch_v1/evaluation_fi
 5. 结论：**SideHead 结构（Spatial / MultiScale）在当前 621 例五折 OOF 上未能带来统计可靠的早孕测量改善**；Spatial 有弱正向点估计信号，可作为探索性记录，但不支持替换 SEL-L 或宣称新方法有效。
 
 **产物：** `local/het_merged_sidehead_arch_v1/evaluation_fivefold/{case_level.csv, paired_bootstrap.csv, summary.json}`；评估脚本 `scripts/90_eval_het_sidehead_arch_fivefold.py`；预测脚本 `scripts/89_predict_het_sidehead_arch_fivefold.sh`。
+
+---
+
+## 12. 外部数据评价（External 853 = Multicenter 442 + Prospective 411，2027-01-01）
+
+**设置：** Spatial / MultiScale 五折 `checkpoint_best.pth` ensemble + `--disable_tta`（`scripts/91_predict_het_sidehead_arch_external.sh`，两臂各 853/853 有效）；E0-R / SEL-L 复用既有 external 预测。评价脚本 `scripts/92_eval_het_sidehead_arch_external.py`（复用 84/90 冻结函数）：Card（OBB / Skeleton-mid / Midpoint-TLS）× Reference（B0 / Hull）、Full Angle、Dice；配对 Bootstrap 10,000 / seed 42 / BH；医生 Full Angle 对照（D7–D9 与三人共识）。
+
+### 12.1 三队列 MAE（°，Card / Reference / Full）
+
+| 队列 | 臂 | Card OBB | Card Skel | Card TLS | Ref B0 | Ref Hull | Full Skel+B0 | Full Skel+Hull | Full TLS+Hull | Dice |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Multicenter 442** | E0-R | 3.145 | 2.913 | 2.758 | 2.810 | 2.647 | 3.526 | 3.366 | 3.367 | 0.9242 |
+| | SEL-L | 3.013 | 2.737 | 2.656 | 3.054 | 2.848 | 3.466 | 3.280 | 3.306 | 0.9250 |
+| | Spatial | 3.175 | **2.658** | 2.660 | 3.182 | 2.956 | 3.554 | 3.334 | **3.297** | 0.9255 |
+| | MultiScale | 3.068 | 2.735 | 2.764 | **3.009** | **2.781** | 3.520 | 3.297 | 3.472 | **0.9263** |
+| **Prospective 411** | E0-R | 2.586 | 2.448 | 2.453 | 2.545 | 2.296 | 3.035 | 2.835 | 2.912 | 0.9320 |
+| | SEL-L | 2.599 | **2.377** | 2.504 | 2.551 | 2.297 | **3.002** | **2.796** | 2.917 | 0.9314 |
+| | Spatial | 2.568 | 2.550 | 2.504 | 2.565 | 2.304 | 3.096 | 2.881 | 2.937 | 0.9314 |
+| | MultiScale | **2.499** | 2.410 | **2.448** | **2.546** | **2.289** | 3.080 | 2.860 | **2.869** | **0.9317** |
+| **External 853** | E0-R | 2.876 | 2.689 | 2.610 | 2.682 | 2.478 | 3.289 | 3.110 | 3.146 | 0.9279 |
+| | SEL-L | 2.813 | **2.564** | **2.582** | 2.812 | 2.582 | **3.242** | **3.047** | **3.118** | 0.9281 |
+| | Spatial | 2.883 | 2.606 | 2.585 | 2.885 | 2.642 | 3.333 | 3.116 | 3.123 | 0.9283 |
+| | MultiScale | **2.794** | 2.579 | 2.612 | **2.786** | **2.544** | 3.308 | 3.087 | 3.181 | **0.9289** |
+
+Midpoint-TLS 有效 N（External）：E0-R 844、SEL-L 847、Spatial 850、MultiScale 848（总分母 853）；Card OBB/Skeleton-mid 与 Reference/Full 其余组合均 853/853 有效。
+
+### 12.2 配对比较（External 853；Δ = left − right，负数=left 更好）
+
+**vs SEL-L（主对照）**
+
+| 比较 | 指标 | Δ | 95% CI | p | q(BH) | 改善/恶化 |
+|---|---|---:|---|---:|---:|---|
+| Spatial − SEL-L | Card OBB | +0.070 | [−0.054, +0.246] | 0.389 | 0.530 | 450 / 379 |
+| Spatial − SEL-L | Card Skeleton-mid | +0.042 | [−0.161, +0.308] | 0.776 | 0.776 | 426 / 427 |
+| Spatial − SEL-L | Card TLS | −0.012 | [−0.112, +0.115] | 0.774 | 0.776 | 430 / 413 |
+| Spatial − SEL-L | Ref B0 | +0.073 | [−0.023, +0.212] | 0.204 | 0.530 | 389 / 464 |
+| Spatial − SEL-L | Ref Hull | +0.060 | [−0.040, +0.212] | 0.416 | 0.530 | 418 / 435 |
+| Spatial − SEL-L | Full Skel+B0 | +0.091 | [−0.045, +0.251] | 0.220 | 0.530 | 419 / 434 |
+| Spatial − SEL-L | Full Skel+Hull | +0.069 | [−0.062, +0.226] | 0.357 | 0.530 | 426 / 427 |
+| Spatial − SEL-L | Full TLS+Hull | −0.041 | [−0.134, +0.048] | 0.385 | 0.530 | 411 / 434 |
+| Spatial − SEL-L | Dice mean | +0.0003 | [−0.0002, +0.0007] | 0.317 | 0.530 | 425 / 428 |
+| MultiScale − SEL-L | Card OBB | −0.019 | [−0.126, +0.118] | 0.702 | 0.863 | 430 / 397 |
+| MultiScale − SEL-L | Card Skeleton-mid | +0.015 | [−0.086, +0.144] | 0.863 | 0.863 | 437 / 415 |
+| MultiScale − SEL-L | Ref B0 | −0.026 | [−0.216, +0.139] | 0.790 | 0.863 | 436 / 417 |
+| MultiScale − SEL-L | Ref Hull | −0.038 | [−0.227, +0.127] | 0.678 | 0.863 | 429 / 424 |
+| MultiScale − SEL-L | Full Skel+Hull | +0.040 | [−0.103, +0.214] | 0.663 | 0.863 | 429 / 424 |
+| MultiScale − SEL-L | Full TLS+Hull | +0.026 | [−0.093, +0.172] | 0.731 | 0.863 | 416 / 429 |
+| MultiScale − SEL-L | Dice mean | +0.0008 | [+0.0000, +0.0016] | 0.049 | 0.683 | 457 / 396 |
+
+**其余（External，关键项）**
+- Spatial − E0-R：Ref Hull +0.164 [0.009, 0.378]（q=0.092）；Full Skel+Hull +0.006（q=0.985）。
+- MultiScale − E0-R：Card Skel −0.110（q=0.431）；Ref Hull +0.066（q=0.481）；Full Skel+Hull −0.024（q=0.802）。
+- SEL-L − E0-R：Card Skeleton-mid −0.126 [−0.236, −0.019]（p<0.05，q=0.139）；Full Skel+Hull −0.063（q=0.429）。
+- Spatial − MultiScale：均不显著（q≥0.53）。
+
+### 12.3 医生对照（External 853，Full Angle；Δ = AI − 医生，负=AI 更好）
+
+| 组合 | vs D7 | vs D8 | vs D9 | vs 三医生个体均值 | vs 三人共识 |
+|---|---|---|---|---|---|
+| SEL-L + Skeleton-mid + B0 | −0.305 (p=.012) | −0.229 (p=.070) | −0.261 (p=.032) | −0.265 (p=.009) | +0.344 (p=.0008) |
+| SEL-L + Skeleton-mid + Hull | −0.500 (p=.0002) | −0.425 (p=.0004) | −0.457 (p=.0002) | −0.461 (p=.0002) | +0.149 (p=.154) |
+| Spatial + Skeleton-mid + Hull | −0.431 (p=.003) | −0.356 (p=.010) | −0.388 (p=.005) | −0.392 (p=.003) | +0.218 (p=.065) |
+| MultiScale + Skeleton-mid + Hull | −0.460 (p=.002) | −0.385 (p=.008) | −0.417 (p=.006) | −0.421 (p=.002) | +0.189 (p=.119) |
+| Spatial + Midpoint-TLS + Hull | −0.418 | −0.342 | −0.379 | −0.380 | +0.232 (p=.025) |
+| MultiScale + Midpoint-TLS + Hull | −0.358 | −0.280 | −0.323 | −0.320 | +0.293 (p=.017) |
+
+### 12.4 外部结论
+
+1. **两个新 SideHead 架构在 External 853 上均未显著优于 SEL-L**：全部主指标 95% CI 跨 0，BH 后 q 均 > 0.5。与内部五折方向不一致（内部 Spatial 点估计更好；外部 Spatial 点估计略差）。
+2. **MultiScale** 外部点估计略好：Card OBB 2.794（最好）、Ref B0 2.786、Ref Hull 2.544（最好）、Dice 0.9289（+0.0008，原始 p=0.049，但 q=0.683 不显著）；但 Full Angle 仍差于 SEL-L（Skel+Hull 3.087 vs 3.047，不显著）。
+3. **Spatial** 外部整体略差于 SEL-L（Card OBB +0.070、Ref Hull +0.060、Full Skel+Hull +0.069，均不显著）；仅 Card Skeleton-mid 在 Multicenter 队列点估计最好（2.658）。
+4. **SEL-L 仍是目前外部 Full Angle 最佳组合**（Skeleton-mid + Hull = 3.047；SEL-L vs E0-R 的 Card Skeleton-mid −0.126，原始 p<0.05、q=0.139）。
+5. **医生对照**：SEL-L + Skeleton-mid + Hull 与三人共识差异 +0.149（不显著），为最佳；Spatial/MultiScale 略差但仍不显著优于共识；B0 版本显著劣于共识（+0.344）。
+6. 结论：**SideHead 结构改变（Spatial / MultiScale）在外部 853 上同样未带来统计可靠收益**；不替换 SEL-L，保留为探索性记录。
+
+**产物：** `local/het_merged_sidehead_arch_v1/external_preds/{spatial,multiscale}_ensemble_best_notta/`（各 853 PNG）；`local/het_merged_sidehead_arch_v1/evaluation_external/{case_level_external.csv, paired_bootstrap_external.csv, summary.json}`；脚本 `scripts/91_predict_het_sidehead_arch_external.sh`、`scripts/92_eval_het_sidehead_arch_external.py`。
