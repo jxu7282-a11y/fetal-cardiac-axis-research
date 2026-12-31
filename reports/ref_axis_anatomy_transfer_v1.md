@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 范围 | Retrospective 621 例内部 OOF；External 853 未访问 |
-| 当前状态 | **P1 COMPLETE / NO-GO；P2 已冻结，待运行** |
+| 当前状态 | **P2 COMPLETE / NO-GO；P3 已冻结，待运行** |
 | 代码目录 | `experiments/REF_AXIS_ANATOMY_TRANSFER_V1/` |
 | 状态记录 | `experiments/REF_AXIS_ANATOMY_TRANSFER_V1/experiment_state.json` |
 | P0 聚合结果 | `local/ref_axis_anatomy_transfer_v1/p0_audit_summary.json` |
@@ -147,7 +147,7 @@ batch 16、最多 80 epoch、patience 12、seed 42；只按 inner Fold 2 Referen
 - **P1 裁定：NO-GO_STOP。** 未超过既有 ACRAN，Reference 相对 B0 的 CI 上界为正值，Full Angle
   CI 跨 0；按预注册规则停止，不调蒸馏权重、层或 epoch 后重试。
 
-## 3. P2：SEL-L 七类解剖 Token 单折 Pilot（已冻结，待运行）
+## 3. P2：SEL-L 七类解剖 Token 单折 Pilot（COMPLETE / NO-GO）
 
 **假设：** 早孕 ID0–ID6 七类结构 Token 的多结构关系比原有 ID1/ID6 两结构关系提供更多
 Reference Axis 信息。早孕标签语义严格采用：ID0 background / ID1 vertebra / ID2 left rib /
@@ -173,11 +173,58 @@ seed 42、改善/恶化计数、各折有效率、逐类缺失数，以及在 in
 且 CI 上界 `<0`；相对 SEL-L+B0 `Δ Ref ≤ −0.10°` 且 CI 上界 `<0`；Full Angle 相对 SEL-L+B0
 CI 上界 `<+0.05°` 且严重误差计数不增加；Card 分支不变。任一不满足即 P2 NO-GO。
 
-## 4. 当前产物与测试
+### 3.1 训练与结果
+
+- 621 例 Token 提取 89.8 秒，内存完成、无磁盘缓存；类别存在数：ID0/1/3/4/5/6 均 621/621，
+  ID2 为 619/621。
+- P2-7：15 epoch，inner 最佳 epoch 3，outer Reference MAE `2.3049°`，Full `2.9031°`。
+- P2-2：19 epoch，inner 最佳 epoch 7，outer Reference MAE `2.3049°`，Full `2.9008°`。
+
+| 方法（Fold 1，N=124 Ref / 122 Full） | Ref MAE | Ref MedAE | Ref P95 | Full MAE | Full P95 | Full >10° / >20° |
+|---|---:|---:|---:|---:|---:|---:|
+| SEL-L + B0 | 2.3707° | 2.2075° | 5.7521° | 2.8873° | 7.1464° | 3 / 1 |
+| ACRAN v1.1 | 2.1860° | — | — | 2.7996° | — | — |
+| Hull | 2.0157° | 1.7224° | 4.8846° | 2.7743° | 7.0278° | 3 / 1 |
+| P2-2（ID1/ID6-only Token） | 2.3049° | 1.8167° | 5.7848° | 2.9008° | 7.8384° | 4 / 1 |
+| **P2-7（ID0–ID6 七类 Token）** | 2.3049° | 1.8023° | 5.7703° | 2.9031° | 7.8527° | 4 / 1 |
+
+- P2-7 vs P2-2：`Δ Ref=+0.0001°`，95% CI `[-0.0025°, +0.0027°]`，改善 62 / 恶化 62；
+  七类 Token 与 ID1/ID6-only 无可分辨差异。
+- P2-7 vs SEL-L+B0：`Δ Ref=-0.0657°`，95% CI `[-0.1872°, +0.0590°]`，改善 67 / 恶化 57。
+- P2-7 vs ACRAN v1.1：`Δ Ref=+0.1189°`，95% CI `[-0.1143°, +0.3535°]`，改善 60 / 恶化 64。
+- P2-7 vs Hull：`Δ Ref=+0.2892°`，95% CI `[+0.0713°, +0.5078°]`，显著差于 Hull。
+- Full vs SEL-L+B0：`Δ=+0.0158°`，95% CI `[-0.1058°, +0.1408°]`；`>10°` `3→4`，`>20°` `1→1`。
+- inner Fold 2 leave-one-token-out 的 MAE 变化范围为 `[-0.00004°, +0.00012°]`，未发现有效解剖 Token。
+- **P2 裁定：NO-GO_STOP。** 七类 Token 未超过两结构对照，也未超过 ACRAN，且 Full `>10°`
+  增加；不调 Token 集、模型或损失后重试。
+
+## 4. P3：SEL-L Reference 专用 Adapter 单折 Pilot（已冻结，待运行）
+
+**假设：** 在冻结的 SEL-L 特征与 ACRAN v1.1 基座上，一个独立的 Reference 专用低秩残差 Adapter
+可以修正 ID1/ID6 特征而保持基座行为和 Card 分支不变。
+
+**基座：** 冻结 ACRAN v1.1 Fold 1 checkpoint（SHA256
+`453d0cbafbe4a75a9ea0dd999a1490eca3eaf54872e437ac9d748a050017ce2e`）；基座参数与 SEL-L
+特征均不更新。Adapter 只作用于 ID1/ID6 点特征：`LayerNorm(448) -> Linear(448,64) -> GELU ->
+Linear(64,448)`，共享于两个结构，残差形式 `f + adapter(f)`，最后一层零初始化，初始严格等于无
+Adapter 基座。
+
+**训练与评价：** outer Fold 1、inner Fold 2、train Fold 0/3/4；只训练 Adapter，AdamW lr 1e-3、
+weight decay 0.01、batch 16、最多 80 epoch、patience 12、seed 42；按 inner Fold 2 Reference MAE
+选模，outer Fold 1 只评价一次。对照为同折 ACRAN v1.1 无 Adapter、SEL-L+B0 与 Hull；Card 完全
+不变，Full Angle 使用同一冻结 Card。
+
+**GO 条件：** 相对 ACRAN v1.1 `Δ Ref ≤ −0.05°` 且 CI 上界 `<0`；相对 SEL-L+B0
+`Δ Ref ≤ −0.10°` 且 CI 上界 `<0`；Full 相对 SEL-L+B0 与 ACRAN 的 CI 上界均 `<+0.05°`；
+严重误差计数不增加；Card 分支不变。任一不满足即 P3 NO-GO，并考虑是否进入 P4。
+
+## 5. 当前产物与测试
 
 - 审计代码：`experiments/REF_AXIS_ANATOMY_TRANSFER_V1/p0_audit.py`。
 - P1 代码：`experiments/REF_AXIS_ANATOMY_TRANSFER_V1/p1_distill.py`；P1 本地结果在
   `local/ref_axis_anatomy_transfer_v1/p1/`，日志在 `local/ref_axis_anatomy_transfer_v1/logs/p1_fold_1.log`。
-- 单元测试：P0 3/3、P1 3/3 通过；P0 全流程 CPU 审计通过并写出聚合 JSON。
+- P2 代码：`experiments/REF_AXIS_ANATOMY_TRANSFER_V1/p2_tokens.py`；P2 本地结果在
+  `local/ref_axis_anatomy_transfer_v1/p2/`，日志在 `local/ref_axis_anatomy_transfer_v1/logs/p2_fold_1.log`。
+- 单元测试：P0 3/3、P1 3/3、P2 2/2 通过；P0 全流程 CPU 审计通过并写出聚合 JSON。
 - 本地 P0 结果：`local/ref_axis_anatomy_transfer_v1/p0_audit_summary.json`（聚合，无病例级 UID）。
 - 本轮未修改原始数据、GT、Fold、Manifest、SEL-L checkpoint、HET-Merged checkpoint 或 External 853。

@@ -2,7 +2,7 @@
   "experiment_id": "REF_AXIS_ANATOMY_TRANSFER_V1",
   "version": "v1",
   "updated": "2026-12-31",
-  "status": "P1_COMPLETE_NO_GO_P2_FROZEN_NOT_STARTED",
+  "status": "P2_COMPLETE_NO_GO_P3_FROZEN_NOT_STARTED",
   "scope": "retrospective_621_internal_oof_only",
   "external_853_accessed": false,
   "p0": {
@@ -153,7 +153,79 @@
     }
   },
   "p2": {
-    "status": "FROZEN_NOT_STARTED",
+    "status": "COMPLETE_NO_GO",
+    "implementation": "experiments/REF_AXIS_ANATOMY_TRANSFER_V1/p2_tokens.py",
+    "output_dir": "local/ref_axis_anatomy_transfer_v1/p2",
+    "log": "local/ref_axis_anatomy_transfer_v1/logs/p2_fold_1.log",
+    "gpu": {
+      "index": 4,
+      "uuid": "GPU-711e2a61-a407-7e23-3d36-a36bcfbd7fd2"
+    },
+    "token_presence_counts": {
+      "0": 621,
+      "1": 621,
+      "2": 619,
+      "3": 621,
+      "4": 621,
+      "5": 621,
+      "6": 621
+    },
+    "results": {
+      "p2_7": {
+        "epochs_run": 15,
+        "best_epoch": 3,
+        "checkpoint_sha256": "2230347d89de76ec99346ff700128cfcec714634f29659175d68cd1cb652dfe9",
+        "outer_reference_mae_deg": 2.3049400910254447,
+        "outer_full_mae_deg": 2.9030678037737236,
+        "outer_full_gt10_n": 4
+      },
+      "p2_2": {
+        "epochs_run": 19,
+        "best_epoch": 7,
+        "checkpoint_sha256": "cb11133031ce4af87485ae969d0818b26a3f1e260f663e7ef8df0b556b52c5fe",
+        "outer_reference_mae_deg": 2.3048788453302076,
+        "outer_full_mae_deg": 2.9008150872637013,
+        "outer_full_gt10_n": 4
+      },
+      "p2_7_vs_p2_2_reference": {
+        "delta_deg": 6.124569523719049e-05,
+        "ci95": [-0.002521338578193418, 0.0026655282464719586],
+        "improved_n": 62,
+        "worsened_n": 62
+      },
+      "p2_7_vs_sel_l_b0_reference": {
+        "delta_deg": -0.0657140185846196,
+        "ci95": [-0.18715666733276579, 0.05900420080269534],
+        "improved_n": 67,
+        "worsened_n": 57
+      },
+      "p2_7_vs_acran_reference": {
+        "delta_deg": 0.11894969882503632,
+        "ci95": [-0.11425279777857565, 0.3535027966143623],
+        "improved_n": 60,
+        "worsened_n": 64
+      },
+      "p2_7_vs_hull_reference": {
+        "delta_deg": 0.28924325439145127,
+        "ci95": [0.0712779655334978, 0.5078099976503452],
+        "improved_n": 53,
+        "worsened_n": 71
+      },
+      "p2_7_vs_sel_l_b0_full": {
+        "delta_deg": 0.01581602566493828,
+        "ci95": [-0.10579876026146297, 0.140765183645331],
+        "severe_counts": {
+          "candidate_gt10_n": 4,
+          "baseline_gt10_n": 3,
+          "candidate_gt20_n": 1,
+          "baseline_gt20_n": 1
+        }
+      },
+      "token_leave_one_out_inner_delta_range_deg": [-4.1694410385595404e-05, 0.00011594930002756243],
+      "card_branch_unchanged": true,
+      "gate": "NO_GO_STOP",
+      "gate_reason": "Seven tokens were indistinguishable from ID1/ID6-only, worse than ACRAN/Hull, and increased Full >10 degree count from 3 to 4."
+    },
     "hypothesis": "Seven early-trimester class tokens (ID0-6) capture multi-structure Reference relations beyond the original ID1/ID6 two-structure relation.",
     "arms": {
       "p2_7": "all seven class tokens ID0-6",
@@ -208,6 +280,56 @@
       "p2_7_vs_sel_l_b0_reference_delta_max_deg": -0.10,
       "p2_7_vs_sel_l_b0_ci95_upper_lt_deg": 0.0,
       "full_vs_sel_l_b0_ci95_upper_lt_deg": 0.05,
+      "severe_error_counts_not_increased": true,
+      "card_branch_unchanged": true
+    }
+  },
+  "p3": {
+    "status": "FROZEN_NOT_STARTED",
+    "hypothesis": "A lightweight Reference-specific residual bottleneck adapter on frozen SEL-L features can improve the frozen ACRAN base without changing SEL-L segmentation or Card.",
+    "base": {
+      "model": "ACRAN v1.1 Fold 1",
+      "checkpoint": "local/sel_l_reference_round_v1/runs_v1_1/acran/fold_1/fold_1_best.pt",
+      "checkpoint_sha256": "453d0cbafbe4a75a9ea0dd999a1490eca3eaf54872e437ac9d748a050017ce2e",
+      "frozen": true
+    },
+    "adapter": {
+      "architecture": "LayerNorm(448) -> Linear(448,64) -> GELU -> Linear(64,448), shared by ID1/ID6",
+      "residual": "adapted_feature = feature + adapter(feature)",
+      "identity_initialization": "last linear layer weight/bias zero",
+      "trainable_scope": "adapter only; ACRAN base and SEL-L features frozen",
+      "estimated_parameters": 58752
+    },
+    "data": {
+      "cohort": "retrospective_621",
+      "outer_fold": 1,
+      "inner_val_fold": 2,
+      "train_folds": [0, 3, 4],
+      "feature_cache": "local/sel_l_reference_round_v1/features_v1"
+    },
+    "training": {
+      "optimizer": "AdamW",
+      "lr": 0.001,
+      "weight_decay": 0.01,
+      "batch_size": 16,
+      "max_epochs": 80,
+      "patience": 12,
+      "seed": 42,
+      "loss": "axial_vector_loss",
+      "selection_metric": "inner Fold 2 Reference MAE only",
+      "outer_evaluation": "Fold 1 evaluated once after checkpoint selection"
+    },
+    "evaluation": {
+      "baselines": ["ACRAN v1.1 Fold 1 without adapter", "SEL-L+B0", "Hull Fold 1"],
+      "card_full": "frozen Card unchanged; Full Angle reported with the same Card axis"
+    },
+    "go_rule": {
+      "reference_vs_acran_delta_max_deg": -0.05,
+      "reference_vs_acran_ci95_upper_lt_deg": 0.0,
+      "reference_vs_sel_l_b0_delta_max_deg": -0.10,
+      "reference_vs_sel_l_b0_ci95_upper_lt_deg": 0.0,
+      "full_vs_sel_l_b0_ci95_upper_lt_deg": 0.05,
+      "full_vs_acran_ci95_upper_lt_deg": 0.05,
       "severe_error_counts_not_increased": true,
       "card_branch_unchanged": true
     }
