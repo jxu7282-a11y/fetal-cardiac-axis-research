@@ -149,6 +149,6 @@ SHA256 `ac4ef2295b38a4e6b1a3a5fd296c0bf6cb81e696b1700e191ebd649ce4ad477b`（已�
 - **Multi-scale 早孕 Stage 0–2 Five-fold 启动（11:29）**：GPU 0 = f0+f4；GPU 1 = f1；GPU 2 = f2；GPU 3 = f3；均校验 `source=MULTISCALE`、`stages=[0,1,2]`、`transferred_params=287904`。
 - **Baseline 决定（2026-12-31 12:40，用户指示）：改用 SEL-L 五折作为对照**（`nnUNetTrainer_SELL`，中孕源 `6ef6e640…`，Stage 0–2 迁移，5 折齐全、已存在）。此前 12:16 启动的 4 个 W010 baseline 折（Fold 0/2/3/4，`nnUNetTrainer_HETArchEarlyW010S02`）已 **停止并归档** 到 `local/het_merged_sidehead_arch_v1/early_results_nnunet/Dataset501_EarlyRetroCardiac/nnUNetTrainer_HETArchEarlyW010S02__nnUNetPlans__2d_aborted_w010_baseline_20261231/`（各跑约 15 分钟，无 checkpoint_final）。W010+Stage 0–2 的 Fold 1（`nnUNetTrainer_SEL_Abl_W010_S02`）保留但不再作为主对照。
 - **对照口径说明（限制）：** SEL-L 的中孕源 `6ef6e640` 与 W010 系列不是同一训练权重（初始化快照/随机流/优化器参数分组不同；见 `reports/sel_l_stagewise_weight_transfer_ablation_v1.md` §2.4）。因此本轮“Spatial/MultiScale vs SEL-L”的比较同时包含 SideHead 结构差异与中孕训练管线差异，结论需按“相对当前最佳早孕迁移基线 SEL-L”的口径解读，不能单独归因于 SideHead 结构。
-- **当前 GPU 分配（5 个进程，1/卡）：** GPU 0：multiscale f0；GPU 1：multiscale f1；GPU 2：multiscale f2；GPU 3：multiscale f3 + f4（f4 亦在 GPU 0 启动过——见下）。
+- **当前 GPU 分配（5 个进程，≤2/卡）：** GPU 0：multiscale f0 + f4；GPU 1：multiscale f1（PID 3167913）；GPU 2：multiscale f2（PID 3167915）；GPU 3：multiscale f3（PID 3167894）。
 - 预计 MultiScale 5 折完成：约 18:00（11:29 起，约 6.5 h/折）。
 - **下一步：** 完成后统一五折 OOF 评价（A: baseline 1×1 vs B: spatial vs C: multiscale），按 Card / Reference / Full Angle + 配对 Bootstrap + BH，再做外部评价。
