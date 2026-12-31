@@ -81,7 +81,10 @@ NEW_MID_SOURCES: tuple[MidSourceSpec, ...] = (
         "SPATIAL", "spatial", "nnUNetTrainer_HETArchSideSpatial",
         sha256="ac4ef2295b38a4e6b1a3a5fd296c0bf6cb81e696b1700e191ebd649ce4ad477b",
     ),
-    _new_mid("MULTISCALE", "multiscale", "nnUNetTrainer_HETArchSideMultiScale"),
+    _new_mid(
+        "MULTISCALE", "multiscale", "nnUNetTrainer_HETArchSideMultiScale",
+        sha256="d9457ca47828ef062d12abf0ef272119c5f37c4cdfd66bf16217b79cb2c046a4",
+    ),
 )
 
 ALL_SOURCES: dict[str, MidSourceSpec] = {

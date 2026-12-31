@@ -1,7 +1,7 @@
 # HET-Merged 中孕 SideHead 架构消融 → Stage 0–2 迁移 → 外部评价 v1
 
 **日期：** 2026-12-30（进行中）
-**状态：** Spatial 中孕 300-epoch 完成（exit 0，val Dice 0.97241，SHA `ac4ef229…477b`）；Spatial 早孕 Stage 0–2 迁移 Fold 0/1/2 已启动；Multi-scale 中孕训练中（Epoch 192+）。
+**状态：** 三个中孕源全部完成（Spatial val Dice 0.97241 / Multi-scale 0.97332 / W010 复用）；Spatial 早孕 Stage 0–2 五折已完成；Multi-scale 早孕 5 折 + Baseline 早孕 4 折（Fold 1 复用 SEL_L stagewise）正在运行。
 **范围：** 固定非架构变量的中孕 SideHead 架构消融；早孕仅迁移 Encoder Stage 0–2（Stage 3–7 用 E0-R 初始化）；不重复训练 ACRAN/REF-AXIS 任务，不触碰其他任务文件。
 **代码：** `experiments/HET_MERGED_SIDEHEAD_ARCH_V1/`；启动脚本：`scripts/87_train_het_sidehead_arch_mid.sh`
 
@@ -130,3 +130,24 @@ SHA256 `ac4ef2295b38a4e6b1a3a5fd296c0bf6cb81e696b1700e191ebd649ce4ad477b`（已�
 1. Multi-scale 中孕完成后冻结其 SHA256，按同样 Stage 0–2 方式启动早孕 5 折。
 2. Spatial Fold 3/4 启动。
 3. 全部完成后做五折 OOF 评价（Card / Reference / Full Angle；配对 Bootstrap / BH）与外部评价。
+
+---
+
+## 10. 2026-12-31：Multi-scale 中孕完成 + 早孕五折与 Baseline 补齐
+
+- **Multi-scale 中孕完成：** `exit=0`，300 epoch，`Mean Validation Dice 0.9733219434709115`；SHA256 `d9457ca47828ef062d12abf0ef272119c5f37c4cdfd66bf16217b79cb2c046a4`（已冻结进 `config.py`）。
+- **Spatial 早孕 Stage 0–2 五折全部完成：**
+
+| Fold | Mean Val Dice |
+|---|---|
+| 0 | 0.93709 |
+| 1 | 0.93275 |
+| 2 | 0.93527 |
+| 3 | 0.93739 |
+| 4 | 0.93167 |
+
+- **Multi-scale 早孕 Stage 0–2 Five-fold 启动（11:29）**：GPU 0 = f0+f4；GPU 1 = f1；GPU 2 = f2；GPU 3 = f3；均校验 `source=MULTISCALE`、`stages=[0,1,2]`、`transferred_params=287904`。
+- **Baseline（W010 1×1 + Stage 0–2）完善**：Fold 1 复用 `local/sel_l_stagewise_transfer_ablation_v1/results_nnunet/.../nnUNetTrainer_SEL_Abl_W010_S02__nnUNetPlans__2d/fold_1`（同协议：E0-R init + W010 stages 0–2）；其余 4 折（0/2/3/4）于 12:16 在 GPU 0–3 启动（`source=W010_1x1`，SHA `a5cf0030…`）。
+- **当前 GPU 分配（9 个进程，≤3/卡，4 卡上限）：** GPU 0：multiscale f0/f4 + baseline f0；GPU 1：multiscale f1 + baseline f2；GPU 2：multiscale f2 + baseline f3；GPU 3：multiscale f3 + baseline f4。
+- 预计全部完成：早孕每折约 6.5 h（MultiScale 折 11:29 起 ~18:00；Baseline 折 12:16 起 ~18:50）。
+- **下一步：** 完成后统一五折 OOF 评价（A: baseline 1×1 vs B: spatial vs C: multiscale），按 Card / Reference / Full Angle + 配对 Bootstrap + BH，再做外部评价。
