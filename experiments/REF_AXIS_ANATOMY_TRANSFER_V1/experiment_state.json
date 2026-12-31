@@ -2,7 +2,7 @@
   "experiment_id": "REF_AXIS_ANATOMY_TRANSFER_V1",
   "version": "v1",
   "updated": "2026-12-31",
-  "status": "P2_COMPLETE_NO_GO_P3_FROZEN_NOT_STARTED",
+  "status": "COMPLETE_P0_P3_P1_P2_P3_NO_GO_P4_NOT_STARTED",
   "scope": "retrospective_621_internal_oof_only",
   "external_853_accessed": false,
   "p0": {
@@ -285,7 +285,53 @@
     }
   },
   "p3": {
-    "status": "FROZEN_NOT_STARTED",
+    "status": "COMPLETE_NO_GO",
+    "implementation": "experiments/REF_AXIS_ANATOMY_TRANSFER_V1/p3_adapter.py",
+    "output_dir": "local/ref_axis_anatomy_transfer_v1/p3",
+    "log": "local/ref_axis_anatomy_transfer_v1/logs/p3_fold_1.log",
+    "gpu": {
+      "index": 4,
+      "uuid": "GPU-711e2a61-a407-7e23-3d36-a36bcfbd7fd2"
+    },
+    "checkpoint": "local/ref_axis_anatomy_transfer_v1/p3/adapter_fold_1_best.pt",
+    "checkpoint_sha256": "984a37e38c3d4f8ccb37443510cb6e083b813f0089afc7f9a6c16946ceffe94a",
+    "adapter_parameter_count": 58752,
+    "epochs_run": 15,
+    "best_epoch": 3,
+    "best_inner_ref_mae_deg": 2.39417298763029,
+    "base_inner_ref_mae_deg": 2.3193889106473615,
+    "result": {
+      "outer_fold": 1,
+      "reference": {
+        "n_valid": 124,
+        "mae_deg": 2.1796398307046583,
+        "medae_deg": 1.8656673431396484,
+        "p95_deg": 5.001730728149413,
+        "vs_sel_l_b0_delta_deg": -0.19101427890540612,
+        "vs_sel_l_b0_ci95": [-0.45052779509175206, 0.06553313054948008],
+        "vs_acran_delta_deg": -0.006350561495750197,
+        "vs_acran_ci95": [-0.11687547617381616, 0.09982832799996093],
+        "vs_hull_delta_deg": 0.16394299407066476,
+        "vs_hull_ci95": [-0.10017892094201086, 0.4258056924179905]
+      },
+      "full_angle_frozen_card": {
+        "n_valid": 122,
+        "mae_deg": 2.818434339077746,
+        "vs_sel_l_b0_delta_deg": -0.06881743903103911,
+        "vs_sel_l_b0_ci95": [-0.3201100965354927, 0.17504535327192208],
+        "vs_acran_delta_deg": 0.018870734777606903,
+        "vs_acran_ci95": [-0.0796412814836033, 0.12180527199487211],
+        "severe_counts_vs_sel_l_b0": {
+          "candidate_gt10_n": 2,
+          "baseline_gt10_n": 3,
+          "candidate_gt20_n": 1,
+          "baseline_gt20_n": 1
+        }
+      },
+      "card_branch_unchanged": true,
+      "gate": "NO_GO_STOP",
+      "gate_reason": "Adapter did not beat ACRAN on inner validation or credibly on outer Fold 1; all Reference/Full CIs crossed zero."
+    },
     "hypothesis": "A lightweight Reference-specific residual bottleneck adapter on frozen SEL-L features can improve the frozen ACRAN base without changing SEL-L segmentation or Card.",
     "base": {
       "model": "ACRAN v1.1 Fold 1",
@@ -333,5 +379,9 @@
       "severe_error_counts_not_increased": true,
       "card_branch_unchanged": true
     }
+  },
+  "p4": {
+    "status": "NOT_STARTED_NO_PRIOR_GO",
+    "reason": "P1, P2 and P3 all returned NO-GO; task rules require a clear benefit from P1-P3 before considering P4 dual-axis decoupled co-learning."
   }
 }

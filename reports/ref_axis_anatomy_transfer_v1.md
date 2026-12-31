@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 范围 | Retrospective 621 例内部 OOF；External 853 未访问 |
-| 当前状态 | **P2 COMPLETE / NO-GO；P3 已冻结，待运行** |
+| 当前状态 | **P0–P3 COMPLETE；P1–P3 NO-GO；P4 NOT STARTED** |
 | 代码目录 | `experiments/REF_AXIS_ANATOMY_TRANSFER_V1/` |
 | 状态记录 | `experiments/REF_AXIS_ANATOMY_TRANSFER_V1/experiment_state.json` |
 | P0 聚合结果 | `local/ref_axis_anatomy_transfer_v1/p0_audit_summary.json` |
@@ -198,7 +198,7 @@ CI 上界 `<+0.05°` 且严重误差计数不增加；Card 分支不变。任一
 - **P2 裁定：NO-GO_STOP。** 七类 Token 未超过两结构对照，也未超过 ACRAN，且 Full `>10°`
   增加；不调 Token 集、模型或损失后重试。
 
-## 4. P3：SEL-L Reference 专用 Adapter 单折 Pilot（已冻结，待运行）
+## 4. P3：SEL-L Reference 专用 Adapter 单折 Pilot（COMPLETE / NO-GO）
 
 **假设：** 在冻结的 SEL-L 特征与 ACRAN v1.1 基座上，一个独立的 Reference 专用低秩残差 Adapter
 可以修正 ID1/ID6 特征而保持基座行为和 Card 分支不变。
@@ -218,13 +218,42 @@ weight decay 0.01、batch 16、最多 80 epoch、patience 12、seed 42；按 inn
 `Δ Ref ≤ −0.10°` 且 CI 上界 `<0`；Full 相对 SEL-L+B0 与 ACRAN 的 CI 上界均 `<+0.05°`；
 严重误差计数不增加；Card 分支不变。任一不满足即 P3 NO-GO，并考虑是否进入 P4。
 
-## 5. 当前产物与测试
+### 4.1 训练与结果
+
+- 基座 ACRAN v1.1 Fold 1 SHA256 核验一致；Adapter 仅 58,752 参数，15 epoch 早停，inner Fold 2
+  最佳 epoch 3，Reference MAE `2.3942°`（基座 inner 为 `2.3194°`）。
+- outer Fold 1 Reference MAE `2.1796°`，MedAE `1.8657°`，P95 `5.0017°`；Full Angle（冻结 Card）
+  `2.8184°`，MedAE `1.8917°`，P95 `8.0323°`。
+
+| 方法（Fold 1，N=124 Ref / 122 Full） | Ref MAE | Ref MedAE | Ref P95 | Full MAE | Full P95 | Full >10° / >20° |
+|---|---:|---:|---:|---:|---:|---:|
+| SEL-L + B0 | 2.3707° | 2.2075° | 5.7521° | 2.8873° | 7.1464° | 3 / 1 |
+| ACRAN v1.1 | 2.1860° | — | — | 2.7996° | — | — |
+| Hull | 2.0157° | 1.7224° | 4.8846° | 2.7743° | 7.0278° | 3 / 1 |
+| **P3 AdapterACRAN** | 2.1796° | 1.8657° | 5.0017° | 2.8184° | 8.0323° | 2 / 1 |
+
+- Reference vs ACRAN：`Δ=-0.0064°`，95% CI `[-0.1169°, +0.0998°]`，改善 60 / 恶化 64。
+- Reference vs SEL-L+B0：`Δ=-0.1910°`，95% CI `[-0.4505°, +0.0655°]`，改善 65 / 恶化 59。
+- Reference vs Hull：`Δ=+0.1639°`，95% CI `[-0.1002°, +0.4258°]`，改善 54 / 恶化 70。
+- Full vs SEL-L+B0：`Δ=-0.0688°`，95% CI `[-0.3201°, +0.1750°]`；`>10°` `3→2`、`>20°` `1→1`。
+- Full vs ACRAN：`Δ=+0.0189°`，95% CI `[-0.0796°, +0.1218°]`。Card 分支完全不变。
+- **P3 裁定：NO-GO_STOP。** Adapter 未在 inner 验证超过冻结基座，outer 相对 ACRAN 的改善很小且
+  CI 跨 0；不调瓶颈宽度、学习率或训练长度后重试。
+
+## 5. P4：双轴任务解耦协同学习（NOT STARTED）
+
+P1、P2、P3 均未获得明确有效收益，因此按任务规则不启动 P4；未实现或训练任何双轴协同方案。
+External 853 始终未访问，也不建议基于当前内部结果扩展外部评价。
+
+## 6. 当前产物与测试
 
 - 审计代码：`experiments/REF_AXIS_ANATOMY_TRANSFER_V1/p0_audit.py`。
 - P1 代码：`experiments/REF_AXIS_ANATOMY_TRANSFER_V1/p1_distill.py`；P1 本地结果在
   `local/ref_axis_anatomy_transfer_v1/p1/`，日志在 `local/ref_axis_anatomy_transfer_v1/logs/p1_fold_1.log`。
 - P2 代码：`experiments/REF_AXIS_ANATOMY_TRANSFER_V1/p2_tokens.py`；P2 本地结果在
   `local/ref_axis_anatomy_transfer_v1/p2/`，日志在 `local/ref_axis_anatomy_transfer_v1/logs/p2_fold_1.log`。
-- 单元测试：P0 3/3、P1 3/3、P2 2/2 通过；P0 全流程 CPU 审计通过并写出聚合 JSON。
+- P3 代码：`experiments/REF_AXIS_ANATOMY_TRANSFER_V1/p3_adapter.py`；P3 本地结果在
+  `local/ref_axis_anatomy_transfer_v1/p3/`，日志在 `local/ref_axis_anatomy_transfer_v1/logs/p3_fold_1.log`。
+- 单元测试：P0 3/3、P1 3/3、P2 2/2、P3 2/2 通过；P0 全流程 CPU 审计通过并写出聚合 JSON。
 - 本地 P0 结果：`local/ref_axis_anatomy_transfer_v1/p0_audit_summary.json`（聚合，无病例级 UID）。
 - 本轮未修改原始数据、GT、Fold、Manifest、SEL-L checkpoint、HET-Merged checkpoint 或 External 853。
