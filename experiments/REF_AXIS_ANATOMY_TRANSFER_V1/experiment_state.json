@@ -2,7 +2,7 @@
   "experiment_id": "REF_AXIS_ANATOMY_TRANSFER_V1",
   "version": "v1",
   "updated": "2026-12-31",
-  "status": "P0_COMPLETE_P1_FROZEN_NOT_STARTED",
+  "status": "P1_COMPLETE_NO_GO_P2_FROZEN_NOT_STARTED",
   "scope": "retrospective_621_internal_oof_only",
   "external_853_accessed": false,
   "p0": {
@@ -48,7 +48,53 @@
     ]
   },
   "p1": {
-    "status": "FROZEN_NOT_STARTED",
+    "status": "COMPLETE_NO_GO",
+    "implementation": "experiments/REF_AXIS_ANATOMY_TRANSFER_V1/p1_distill.py",
+    "output_dir": "local/ref_axis_anatomy_transfer_v1/p1",
+    "log": "local/ref_axis_anatomy_transfer_v1/logs/p1_fold_1.log",
+    "gpu": {
+      "index": 4,
+      "uuid": "GPU-711e2a61-a407-7e23-3d36-a36bcfbd7fd2"
+    },
+    "checkpoint": "local/ref_axis_anatomy_transfer_v1/p1/fold_1_best.pt",
+    "checkpoint_sha256": "7eef7518fa87b9d2c47b9d6f75240e56d99962a83001b049d39be45441dbef7c",
+    "epochs_run": 33,
+    "best_epoch": 21,
+    "best_inner_ref_mae_deg": 2.2511394869896675,
+    "result": {
+      "outer_fold": 1,
+      "reference": {
+        "n_valid": 124,
+        "mae_deg": 2.2017141292172093,
+        "medae_deg": 1.8397159576416016,
+        "p95_deg": 4.944169998168944,
+        "vs_sel_l_b0_delta_deg": -0.16893998039285502,
+        "vs_sel_l_b0_ci95": [-0.36203284479880465, 0.020351082049760844],
+        "vs_sel_l_b0_improved_n": 63,
+        "vs_sel_l_b0_worsened_n": 61,
+        "vs_acran_delta_deg": 0.015723737016800896,
+        "vs_acran_ci95": [-0.15758848949786156, 0.18638530837432027],
+        "vs_hull_delta_deg": 0.18601729258321587,
+        "vs_hull_ci95": [-0.04547662931119989, 0.42136168521187306]
+      },
+      "full_angle_frozen_card": {
+        "n_valid": 122,
+        "mae_deg": 2.8181574149209947,
+        "vs_sel_l_b0_delta_deg": -0.0690943631877909,
+        "vs_sel_l_b0_ci95": [-0.2609821080001163, 0.11759642646877004],
+        "vs_acran_delta_deg": 0.018593810620855113,
+        "vs_acran_ci95": [-0.15840263791748735, 0.1965090691799023],
+        "severe_counts_vs_sel_l_b0": {
+          "candidate_gt10_n": 3,
+          "baseline_gt10_n": 3,
+          "candidate_gt20_n": 1,
+          "baseline_gt20_n": 1
+        }
+      },
+      "card_branch_unchanged": true,
+      "gate": "NO_GO_STOP",
+      "gate_reason": "Did not improve Reference over existing ACRAN v1.1; CI vs SEL-L+B0 and Full Angle CI crossed zero."
+    },
     "hypothesis": "HET-Merged early encoder stage-2 point relations carry shared anatomical structure useful for early Reference Axis beyond SEL-L decoder features, without altering Card.",
     "data": {
       "cohort": "retrospective_621",
@@ -101,6 +147,66 @@
       "reference_vs_acran_ci95_upper_lt_deg": 0.0,
       "reference_vs_sel_l_b0_delta_max_deg": -0.10,
       "reference_vs_sel_l_b0_ci95_upper_lt_deg": 0.0,
+      "full_vs_sel_l_b0_ci95_upper_lt_deg": 0.05,
+      "severe_error_counts_not_increased": true,
+      "card_branch_unchanged": true
+    }
+  },
+  "p2": {
+    "status": "FROZEN_NOT_STARTED",
+    "hypothesis": "Seven early-trimester class tokens (ID0-6) capture multi-structure Reference relations beyond the original ID1/ID6 two-structure relation.",
+    "arms": {
+      "p2_7": "all seven class tokens ID0-6",
+      "p2_2": "matched control with only ID1 and ID6 active"
+    },
+    "data": {
+      "cohort": "retrospective_621",
+      "outer_fold": 1,
+      "inner_val_fold": 2,
+      "train_folds": [0, 3, 4],
+      "feature_source": "frozen SEL-L fold-specific decoder stages 3-5",
+      "class_semantics_early": {
+        "0": "background",
+        "1": "vertebra",
+        "2": "left rib",
+        "3": "right rib",
+        "4": "left heart",
+        "5": "right heart",
+        "6": "thorax"
+      },
+      "feature_definition": "per-class masked mean of decoder stages 3-5 (448-d) + 10-d class geometry + learned class embedding; extracted in memory, no disk cache"
+    },
+    "model": {
+      "tokens": 7,
+      "cls_token": true,
+      "d_model": 128,
+      "transformer_layers": 2,
+      "heads": 4,
+      "dropout": 0.1,
+      "anchor": "SEL-L B0 double-angle vector with learned deviation",
+      "selection_metric": "inner Fold 2 Reference MAE only"
+    },
+    "training": {
+      "optimizer": "AdamW",
+      "lr": 0.001,
+      "weight_decay": 0.01,
+      "batch_size": 16,
+      "max_epochs": 80,
+      "patience": 12,
+      "seed": 42,
+      "outer_evaluation": "Fold 1 evaluated once per arm after checkpoint selection"
+    },
+    "token_diagnostics": {
+      "presence_counts": "reported per class on 621 OOF cases",
+      "leave_one_token_out": "mask one class token at inference on inner Fold 2 after checkpoint selection; report MAE change"
+    },
+    "go_rule": {
+      "p2_7_vs_p2_2_reference_delta_max_deg": -0.05,
+      "p2_7_vs_p2_2_ci95_upper_lt_deg": 0.0,
+      "p2_7_vs_acran_reference_delta_max_deg": -0.05,
+      "p2_7_vs_acran_ci95_upper_lt_deg": 0.0,
+      "p2_7_vs_sel_l_b0_reference_delta_max_deg": -0.10,
+      "p2_7_vs_sel_l_b0_ci95_upper_lt_deg": 0.0,
       "full_vs_sel_l_b0_ci95_upper_lt_deg": 0.05,
       "severe_error_counts_not_increased": true,
       "card_branch_unchanged": true

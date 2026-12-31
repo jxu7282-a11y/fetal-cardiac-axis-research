@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 |---|---|
 | 范围 | Retrospective 621 例内部 OOF；External 853 未访问 |
-| 当前状态 | **P0 COMPLETE / CONDITIONAL GO；P1 已冻结，待运行** |
+| 当前状态 | **P1 COMPLETE / NO-GO；P2 已冻结，待运行** |
 | 代码目录 | `experiments/REF_AXIS_ANATOMY_TRANSFER_V1/` |
 | 状态记录 | `experiments/REF_AXIS_ANATOMY_TRANSFER_V1/experiment_state.json` |
 | P0 聚合结果 | `local/ref_axis_anatomy_transfer_v1/p0_audit_summary.json` |
@@ -102,7 +102,7 @@ Fold 3 `−0.0293°`、Fold 4 `−0.1456°`。总体 CI 仍跨 0，Fold 0 方向
 输出或 Card 标签。理由：stage 2 是最稳定的共享层；stage 3–7 与 SEL-L 的权重相似度很低，且已有
 SEL-LM 证据显示额外 stage 3–4 迁移使 Reference 变差（+0.234°）。
 
-## 2. P1：HET-Merged + SEL-L 关系蒸馏单折 Pilot（已冻结，待运行）
+## 2. P1：HET-Merged + SEL-L 关系蒸馏单折 Pilot（COMPLETE / NO-GO）
 
 **假设：** HET-Merged 早孕 encoder stage 2 的 ID1/ID6 点间关系包含 SEL-L decoder 特征未完全
 覆盖的共享解剖信息；将其作为关系蒸馏目标，可改善 SEL-L 的 Reference Axis 而不修改 Card。
@@ -125,9 +125,59 @@ batch 16、最多 80 epoch、patience 12、seed 42；只按 inner Fold 2 Referen
 `Δ Ref ≤ −0.10°` 且 CI 上界 `<0`；Full Angle 相对 SEL-L+B0 的 CI 上界 `<+0.05°` 且严重误差计数
 不增加；Card 分支保持完全不变。任一项不满足即 P1 NO-GO，不调参重试。
 
-## 3. 当前产物与测试
+### 2.1 训练与结果
+
+- 运行：GPU 4（`GPU-711e2a61-a407-7e23-3d36-a36bcfbd7fd2`），621 例 teacher 特征在内存中提取
+  （15.2 s，无磁盘缓存），训练 33 epoch，inner Fold 2 最佳 epoch 21（Ref MAE `2.2511°`）。
+- checkpoint：`local/ref_axis_anatomy_transfer_v1/p1/fold_1_best.pt`，SHA256
+  `7eef7518fa87b9d2c47b9d6f75240e56d99962a83001b049d39be45441dbef7c`。
+
+| 方法（Fold 1，N=124 Ref / 122 Full） | Ref MAE | Ref MedAE | Ref P95 | Full MAE | Full P95 | Full >10° / >20° |
+|---|---:|---:|---:|---:|---:|---:|
+| SEL-L + B0 | 2.3707° | 2.2075° | 5.7521° | 2.8873° | 7.1464° | 3 / 1 |
+| ACRAN v1.1 | 2.1860° | — | — | 2.7996° | — | — |
+| Hull | 2.0157° | 1.7224° | 4.8846° | 2.7743° | 7.0278° | 3 / 1 |
+| **P1 RelationDistillACRAN** | 2.2017° | 1.8397° | 4.9442° | 2.8182° | 7.7238° | 3 / 1 |
+
+- Reference vs SEL-L+B0：`Δ=-0.1689°`，95% CI `[-0.3620°, +0.0204°]`，改善 63 / 恶化 61。
+- Reference vs ACRAN v1.1：`Δ=+0.0157°`，95% CI `[-0.1576°, +0.1864°]`，改善 60 / 恶化 64。
+- Reference vs Hull：`Δ=+0.1860°`，95% CI `[-0.0455°, +0.4214°]`，改善 56 / 恶化 68。
+- Full vs SEL-L+B0：`Δ=-0.0691°`，95% CI `[-0.2610°, +0.1176°]`，改善 63 / 恶化 59；
+  `>10°` `3→3`、`>20°` `1→1`。Card 分支完全不变。
+- **P1 裁定：NO-GO_STOP。** 未超过既有 ACRAN，Reference 相对 B0 的 CI 上界为正值，Full Angle
+  CI 跨 0；按预注册规则停止，不调蒸馏权重、层或 epoch 后重试。
+
+## 3. P2：SEL-L 七类解剖 Token 单折 Pilot（已冻结，待运行）
+
+**假设：** 早孕 ID0–ID6 七类结构 Token 的多结构关系比原有 ID1/ID6 两结构关系提供更多
+Reference Axis 信息。早孕标签语义严格采用：ID0 background / ID1 vertebra / ID2 left rib /
+ID3 right rib / ID4 left heart / ID5 right heart / ID6 thorax；不得套用中孕 Label ID。
+
+**对照：** P2-7 使用全部七个 class token；P2-2 为同架构、同损失、同 seed 的 ID1/ID6-only
+对照（其余五个 token 永久 mask）。两臂均在 Fold 1 outer / Fold 2 inner / Fold 0/3/4 train 上训练，
+只按 inner Fold 2 Reference MAE 选模，outer Fold 1 各评价一次。
+
+**Token 定义：** 冻结 SEL-L fold-specific decoder stages 3–5 特征，在每个早期预测类别 Mask 内
+做 masked mean（stage 3/4/5 合计 448 维），拼接 10 维类几何向量与 learned class embedding。
+特征在内存中提取，不写磁盘缓存。类别缺失时该 Token 标记 invalid 并由 Transformer mask 掉。
+
+**模型：** 7 个 class token + 1 个 CLS token；2 层 Transformer encoder、4 heads、d_model=128、
+dropout=0.1；以 SEL-L B0 double-angle 向量为锚点，输出 learned deviation。冻结 Card/分割网络不变。
+
+**训练与评价：** 同 P1/ACRAN 的单折协议（AdamW lr 1e-3、weight decay 0.01、batch 16、最多
+80 epoch、patience 12、seed 42）；报告 Reference 与冻结 Card Full Angle、配对 Bootstrap 10,000 次/
+seed 42、改善/恶化计数、各折有效率、逐类缺失数，以及在 inner Fold 2 上选模后做的 leave-one-token-out
+诊断（不用于调参）。
+
+**GO 条件：** P2-7 相对 P2-2 `Δ Ref ≤ −0.05°` 且 CI 上界 `<0`；相对 ACRAN `Δ Ref ≤ −0.05°`
+且 CI 上界 `<0`；相对 SEL-L+B0 `Δ Ref ≤ −0.10°` 且 CI 上界 `<0`；Full Angle 相对 SEL-L+B0
+CI 上界 `<+0.05°` 且严重误差计数不增加；Card 分支不变。任一不满足即 P2 NO-GO。
+
+## 4. 当前产物与测试
 
 - 审计代码：`experiments/REF_AXIS_ANATOMY_TRANSFER_V1/p0_audit.py`。
-- 单元测试：`p0_audit` 3/3 通过；P0 全流程 CPU 审计通过并写出聚合 JSON。
+- P1 代码：`experiments/REF_AXIS_ANATOMY_TRANSFER_V1/p1_distill.py`；P1 本地结果在
+  `local/ref_axis_anatomy_transfer_v1/p1/`，日志在 `local/ref_axis_anatomy_transfer_v1/logs/p1_fold_1.log`。
+- 单元测试：P0 3/3、P1 3/3 通过；P0 全流程 CPU 审计通过并写出聚合 JSON。
 - 本地 P0 结果：`local/ref_axis_anatomy_transfer_v1/p0_audit_summary.json`（聚合，无病例级 UID）。
 - 本轮未修改原始数据、GT、Fold、Manifest、SEL-L checkpoint、HET-Merged checkpoint 或 External 853。
